@@ -85,6 +85,9 @@ typedef struct EditorView
     size_t selectedCardIndex;
     
     int firstVisibleRow;
+    
+    BOOL isScrollbarDragging;
+    int scrollbarDragOffset;
 } EditorView;
 
 typedef struct DeckLoadStatus
@@ -213,6 +216,18 @@ BOOL HandleEditorScroll(
     const RECT *clientRect,
     POINT mousePosition,
     int wheelDelta
+);
+
+BOOL BeginEditorScrollbarDrag(
+    AppState *app,
+    const RECT *clientRect,
+    POINT mousePosition
+);
+
+BOOL UpdateEditorScrollbarDrag(
+    AppState *app,
+    const RECT *clientRect,
+    POINT mousePosition
 );
 
 /* =========================================================

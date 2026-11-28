@@ -1657,6 +1657,8 @@ BOOL InitializeEditorControls(
     app->editorView.answerEdit = CreateEditorTextField(hwnd, 1002);
     
     app->editorView.firstVisibleRow = 0;
+    app->editorView.isScrollbarDragging = FALSE;
+    app->editorView.scrollbarDragOffset = 0;
     
     return app->editorView.questionEdit != NULL &&
            app->editorView.answerEdit != NULL;
@@ -2258,6 +2260,138 @@ BOOL HandleEditorScroll(
     {
         editor->firstVisibleRow = maxScrollRow;
     }
+    
+    return editor->firstVisibleRow != previousRow;
+}
+
+BOOL BeginEditorScrollbarDrag(
+    AppState *app,
+    const RECT *clientRect,
+    POINT mousePosition
+)
+{
+    EditorView *editor = &app->editorView;
+    
+    RECT trackRect;
+    RECT thumbRect;
+    
+    RECT cardListRect;
+    RECT newCardRect;
+    RECT questionRect;
+    RECT answerRect;
+    RECT saveRect;
+    RECT deleteRect;
+    
+    GetEditorLayoutRects(
+        clientRect,
+        &cardListRect,
+        &newCardRect,
+        &questionRect,
+        &answerRect,
+        &saveRect,
+        &deleteRect
+    );
+    
+    if (!GetEditorScrollbarRects(
+            &cardListRect,
+            &app->deck,
+            editor,
+            &trackRect,
+            &thumbRect))
+    {
+        return FALSE;
+    }
+    
+    if (!PtInRect(&thumbRect, mousePosition))
+    {
+        return FALSE;
+    }
+    
+    editor->isScrollbarDragging = TRUE;
+    
+    editor->scrollbarDragOffset = mousePosition.y - thumbRect.top;
+    
+    return TRUE;
+}
+
+BOOL UpdateEditorScrollbarDrag(
+    AppState *app,
+    const RECT *clientRect,
+    POINT mousePosition
+)
+{
+    RECT cardListRect;
+    RECT newCardRect;
+    RECT questionRect;
+    RECT answerRect;
+    RECT saveRect;
+    RECT deleteRect;
+    
+    GetEditorLayoutRects(
+        clientRect,
+        &cardListRect,
+        &newCardRect,
+        &questionRect,
+        &answerRect,
+        &saveRect,
+        &deleteRect
+    );
+    
+    EditorView *editor = &app->editorView;
+    
+    if (!editor->isScrollbarDragging)
+    {
+        return FALSE;
+    }
+    
+    RECT trackRect;
+    RECT thumbRect;
+    
+    if (!GetEditorScrollbarRects(
+            &cardListRect,
+            &app->deck,
+            editor,
+            &trackRect,
+            &thumbRect))
+    {
+        return FALSE;
+    }
+    
+    int trackHeight = trackRect.bottom - trackRect.top;
+    
+    int thumbHeight = thumbRect.bottom - thumbRect.top;
+    
+    int availableTravel = trackHeight - thumbHeight;
+    
+    int maxScrollRow =
+        GetEditorMaxScrollRow(
+            &cardListRect,
+            &app->deck
+        );
+    
+    if (availableTravel <= 0 || maxScrollRow <= 0)
+    {
+        return FALSE;
+    }
+    
+    int desiredOffset = mousePosition.y - editor->scrollbarDragOffset - trackRect.top;
+    
+    if (desiredOffset < 0)
+    {
+        desiredOffset = 0;
+    }
+    
+    if (desiredOffset > availableTravel)
+    {
+        desiredOffset = availableTravel;
+    }
+    
+    int previousRow = editor->firstVisibleRow;
+    
+    editor->firstVisibleRow =
+        (desiredOffset * maxScrollRow +
+         availableTravel / 2) /
+        availableTravel;
     
     return editor->firstVisibleRow != previousRow;
 }

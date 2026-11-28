@@ -117,16 +117,33 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         break;
         case WM_MOUSEMOVE:
         {
-            if (app.mode != APP_MODE_REVIEW || 
-                app.reviewMode != REVIEW_MODE_ACTIVE)
-            {
-                break;
-            }
             POINT mousePosition =
             {
                 GET_X_LPARAM(lParam),
                 GET_Y_LPARAM(lParam)
             };
+            
+            if (app.mode == APP_MODE_EDITOR)
+            {
+                RECT clientRect;
+                GetClientRect(hwnd, &clientRect);
+                
+                if (UpdateEditorScrollbarDrag(
+                        &app,
+                        &clientRect,
+                        mousePosition))
+                {
+                    InvalidateRect(hwnd, NULL, FALSE);
+                }
+                
+                break;
+            }
+            
+            if (app.mode != APP_MODE_REVIEW || 
+                app.reviewMode != REVIEW_MODE_ACTIVE)
+            {
+                break;
+            }
             
             FlashcardView *view = &app.cardView;
             
@@ -188,17 +205,33 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         break;
         case WM_LBUTTONDOWN:
         {
-            if (app.mode != APP_MODE_REVIEW || 
-                app.reviewMode != REVIEW_MODE_ACTIVE)
-            {
-                break;
-            }
-            
             POINT mousePosition =
             {
               GET_X_LPARAM(lParam),
               GET_Y_LPARAM(lParam)
             };
+            
+            if (app.mode == APP_MODE_EDITOR)
+            {
+                RECT clientRect;
+                GetClientRect(hwnd, &clientRect);
+                
+                if (BeginEditorScrollbarDrag(
+                        &app,
+                        &clientRect,
+                        mousePosition))
+                {
+                    SetCapture(hwnd);
+                }
+                
+                break;
+            }
+            
+            if (app.mode != APP_MODE_REVIEW || 
+                app.reviewMode != REVIEW_MODE_ACTIVE)
+            {
+                break;
+            }
             
             FlashcardView *view = &app.cardView;
             
@@ -232,6 +265,16 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 GET_X_LPARAM(lParam),
                 GET_Y_LPARAM(lParam)
             };
+            
+            if (app.editorView.isScrollbarDragging)
+            {
+                app.editorView.isScrollbarDragging = FALSE;
+                app.editorView.scrollbarDragOffset = 0;
+                
+                ReleaseCapture();
+                
+                break;
+            }
             
             if (HandleModeTabClick(
                     &app,
@@ -455,6 +498,12 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                     FALSE
                 );
             }*/
+        }
+        break;
+        case WM_CAPTURECHANGED:
+        {
+            app.editorView.isScrollbarDragging = FALSE;
+            app.editorView.scrollbarDragOffset = 0;
         }
         break;
         case WM_SIZE:
