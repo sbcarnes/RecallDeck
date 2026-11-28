@@ -416,7 +416,33 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             
             int wheelDelta = GET_WHEEL_DELTA_WPARAM(wParam);
             
-            if (HandleDiagnosticsScroll(
+            BOOL didScroll = FALSE;
+            
+            if (app.mode == APP_MODE_REVIEW)
+            {
+                didScroll = HandleDiagnosticsScroll(
+                    &app,
+                    &clientRect,
+                    mousePosition,
+                    wheelDelta
+                );
+            }
+            else if (app.mode == APP_MODE_EDITOR)
+            {
+                didScroll = HandleEditorScroll(
+                    &app,
+                    &clientRect,
+                    mousePosition,
+                    wheelDelta
+                );
+            }
+            
+            if (didScroll)
+            {
+                InvalidateRect(hwnd, NULL, FALSE);
+            }
+            
+            /*if (HandleDiagnosticsScroll(
                 &app,
                 &clientRect,
                 mousePosition,
@@ -428,7 +454,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                     NULL,
                     FALSE
                 );
-            }
+            }*/
         }
         break;
         case WM_SIZE:

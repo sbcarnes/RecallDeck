@@ -35,6 +35,16 @@
         "id": "save_restore_dc",
         "front": "What functions save and restore a device context's drawing state?",
         "back": "SaveDC and RestoreDC"
+    },
+    {
+        "id": "screen_to_client",
+        "front": "What function converts screen coordinates to client coordinates?",
+        "back": "ScreenToClient"
+    },
+    {
+        "id": "scrollbar_thumb",
+        "front": "What is the movable portion of a scrollbar called?",
+        "back": "The thumb"
     }
     ]
 }

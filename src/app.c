@@ -21,6 +21,11 @@ static const int DIAGNOSTIC_VISIBLE_CARD_ROWS = 4;
 
 static const int DIAGNOSTIC_SCROLL_STEP = 20;
 
+static const int EDITOR_LIST_PADDING = 4;
+static const int EDITOR_ROW_HEIGHT = 28;
+static const int EDITOR_ROW_GAP = 4;
+static const int EDITOR_SCROLLBAR_WIDTH = 16;
+
 /* =========================================================
    Private: initialization helpers
    ========================================================= */
@@ -736,23 +741,26 @@ static void GetEditorLayoutRects(
 
 static BOOL GetEditorCardRowRect(
     const RECT *listRect,
-    size_t cardIndex,
+    size_t rowIndex,
     RECT *rowRect
 )
 {
     const int padding = 4;
-    const int rowHeight = 28;
-    const int rowGap = 4;
+    //const int rowHeight = 28;
+    //const int rowGap = 4;
     
-    int rowTop = listRect->top + padding +
-                 (int)cardIndex * (rowHeight + rowGap);
+    int rowTop = listRect->top + EDITOR_LIST_PADDING +
+                 (int)rowIndex * 
+                 (EDITOR_ROW_HEIGHT + EDITOR_ROW_GAP);
     
     SetRect(
         rowRect,
-        listRect->left + padding,
+        listRect->left + EDITOR_LIST_PADDING,
         rowTop,
-        listRect->right - padding,
-        rowTop + rowHeight
+        listRect->right - 
+            EDITOR_LIST_PADDING -
+            EDITOR_SCROLLBAR_WIDTH,
+        rowTop + EDITOR_ROW_HEIGHT
     );
     
     return
@@ -776,6 +784,39 @@ static void GetMainContentRect(
         clientRect->right - sideMargin,
         clientRect->bottom - bottomMargin
     );
+}
+
+static int GetEditorVisibleRowCount(
+    const RECT *listRect
+)
+{
+    int availableHeight =
+        listRect->bottom -
+        listRect->top -
+        EDITOR_LIST_PADDING * 2;
+    
+    if (availableHeight < EDITOR_ROW_HEIGHT)
+    {
+        return 0;
+    }
+    
+    return
+        (availableHeight + EDITOR_ROW_GAP) /
+        (EDITOR_ROW_HEIGHT + EDITOR_ROW_GAP);
+}
+
+static int GetEditorMaxScrollRow(
+    const RECT *listRect,
+    const Deck *deck
+)
+{
+    int visibleCount = GetEditorVisibleRowCount(listRect);
+    
+    int maxScrollRow = (int)deck->cardCount - visibleCount;
+    
+    return maxScrollRow > 0
+        ? maxScrollRow
+        : 0;
 }
 
 /* =========================================================
@@ -1369,13 +1410,15 @@ static void DrawEditorCardList(
     
     int oldBackgroundMode = SetBkMode(hdc, TRANSPARENT);
     
-    for (size_t i = 0; i < deck->cardCount; i++)
+    for (size_t i = (size_t)editor->firstVisibleRow; i < deck->cardCount; i++)
     {
         RECT rowRect;
         
+        size_t rowIndex = i - (size_t)editor->firstVisibleRow;
+        
         if (!GetEditorCardRowRect(
                 listRect,
-                i,
+                rowIndex,
                 &rowRect))
         {
             break;
@@ -1548,6 +1591,8 @@ BOOL InitializeEditorControls(
     app->editorView.questionEdit = CreateEditorTextField(hwnd, 1001);
     
     app->editorView.answerEdit = CreateEditorTextField(hwnd, 1002);
+    
+    app->editorView.firstVisibleRow = 0;
     
     return app->editorView.questionEdit != NULL &&
            app->editorView.answerEdit != NULL;
@@ -1923,13 +1968,17 @@ BOOL HandleEditorCardClick(
         return FALSE;
     }
     
-    for (size_t i = 0; i < app->deck.cardCount; i++)
+    EditorView *editor = &app->editorView;
+    
+    for (size_t i = (size_t)editor->firstVisibleRow; i < app->deck.cardCount; i++)
     {
         RECT rowRect;
         
+        size_t rowIndex = i - (size_t)editor->firstVisibleRow;
+        
         if (!GetEditorCardRowRect(
                 &cardListRect,
-                i,
+                rowIndex,
                 &rowRect))
         {
             break;
@@ -1937,7 +1986,7 @@ BOOL HandleEditorCardClick(
         
         if (PtInRect(&rowRect, mousePosition))
         {
-            EditorView *editor = &app->editorView;
+            //EditorView *editor = &app->editorView;
             
             if (editor->hasSelection &&
                 editor->selectedCardIndex == i)
@@ -2050,6 +2099,22 @@ void UpdateEditorControls(
         &deleteRect
     );
     
+    int maxScrollRow =
+        GetEditorMaxScrollRow(
+            &cardListRect,
+            &app->deck
+        );
+    
+    if (editor->firstVisibleRow < 0)
+    {
+        editor->firstVisibleRow = 0;
+    }
+    
+    if (editor->firstVisibleRow > maxScrollRow)
+    {
+        editor->firstVisibleRow = maxScrollRow;
+    }
+    
     MoveWindow(
         editor->questionEdit,
         questionRect.left,
@@ -2070,6 +2135,67 @@ void UpdateEditorControls(
     
     ShowWindow(editor->questionEdit, SW_SHOW);
     ShowWindow(editor->answerEdit, SW_SHOW);
+}
+
+BOOL HandleEditorScroll(
+    AppState *app,
+    const RECT *clientRect,
+    POINT mousePosition,
+    int wheelDelta
+)
+{
+    RECT cardListRect;
+    RECT newCardRect;
+    RECT questionRect;
+    RECT answerRect;
+    RECT saveRect;
+    RECT deleteRect;
+    
+    GetEditorLayoutRects(
+        clientRect,
+        &cardListRect,
+        &newCardRect,
+        &questionRect,
+        &answerRect,
+        &saveRect,
+        &deleteRect
+    );
+    
+    if (!PtInRect(&cardListRect, mousePosition))
+    {
+        return FALSE;
+    }
+    
+    EditorView *editor = &app->editorView;
+    
+    int maxScrollRow =
+        GetEditorMaxScrollRow(
+            &cardListRect,
+            &app->deck
+        );
+    
+    int previousRow = editor->firstVisibleRow;
+    
+    if (wheelDelta > 0)
+    {
+        editor->firstVisibleRow--;
+    }
+    else if (wheelDelta < 0)
+    {
+        editor->firstVisibleRow++;
+    }
+    
+    if (editor->firstVisibleRow < 0)
+    {
+        editor->firstVisibleRow = 0;
+    }
+    
+    if (editor->firstVisibleRow > maxScrollRow)
+    {
+        editor->firstVisibleRow = maxScrollRow;
+    }
+    
+    return editor->firstVisibleRow != previousRow;
 }
 
 /* =========================================================

@@ -83,6 +83,8 @@ typedef struct EditorView
     
     BOOL hasSelection;
     size_t selectedCardIndex;
+    
+    int firstVisibleRow;
 } EditorView;
 
 typedef struct DeckLoadStatus
@@ -204,6 +206,13 @@ BOOL HandleModeTabClick(
 void UpdateEditorControls(
     HWND hwnd,
     AppState *app
+);
+
+BOOL HandleEditorScroll(
+    AppState *app,
+    const RECT *clientRect,
+    POINT mousePosition,
+    int wheelDelta
 );
 
 /* =========================================================
