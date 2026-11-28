@@ -90,7 +90,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             {
                 DrawEditorShell(
                     memDC,
-                    &app.clientRect,
+                    &clientRect,
                     &app.deck,
                     &app.editorView
                 );

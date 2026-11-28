@@ -745,10 +745,6 @@ static BOOL GetEditorCardRowRect(
     RECT *rowRect
 )
 {
-    const int padding = 4;
-    //const int rowHeight = 28;
-    //const int rowGap = 4;
-    
     int rowTop = listRect->top + EDITOR_LIST_PADDING +
                  (int)rowIndex * 
                  (EDITOR_ROW_HEIGHT + EDITOR_ROW_GAP);
@@ -764,7 +760,7 @@ static BOOL GetEditorCardRowRect(
     );
     
     return
-        rowRect->bottom <= listRect->bottom - padding &&
+        rowRect->bottom <= listRect->bottom - EDITOR_LIST_PADDING &&
         rowRect->right > rowRect->left;
 }
 
@@ -817,6 +813,55 @@ static int GetEditorMaxScrollRow(
     return maxScrollRow > 0
         ? maxScrollRow
         : 0;
+}
+
+static BOOL GetEditorScrollbarRects(
+    const RECT *listRect,
+    const Deck *deck,
+    const EditorView *editor,
+    RECT *trackRect,
+    RECT *thumbRect
+)
+{
+    int visibleCount = GetEditorVisibleRowCount(listRect);
+    
+    int maxScrollRow = GetEditorMaxScrollRow(listRect, deck);
+    
+    if (visibleCount == 0 || maxScrollRow == 0)
+    {
+        return FALSE;
+    }
+    
+    SetRect(
+        trackRect,
+        listRect->right - EDITOR_SCROLLBAR_WIDTH,
+        listRect->top + EDITOR_LIST_PADDING,
+        listRect->right - EDITOR_LIST_PADDING,
+        listRect->bottom - EDITOR_LIST_PADDING
+    );
+    
+    int trackHeight = trackRect->bottom - trackRect->top;
+    
+    int thumbHeight = trackHeight * visibleCount / (int)deck->cardCount;
+    
+    if (thumbHeight < 12)
+    {
+        thumbHeight = 12;
+    }
+    
+    int availableTravel = trackHeight - thumbHeight;
+    
+    int thumbOffset = availableTravel * editor->firstVisibleRow / maxScrollRow;
+    
+    SetRect(
+        thumbRect,
+        trackRect->left,
+        trackRect->top + thumbOffset,
+        trackRect->right,
+        trackRect->top + thumbOffset + thumbHeight
+    );
+    
+    return TRUE;
 }
 
 /* =========================================================
@@ -1394,20 +1439,6 @@ static void DrawEditorCardList(
         return;
     }
     
-    const int padding = 4;
-    const int rowHeight = 28;
-    //const int rowGap = 4;
-    
-    RECT rowRect;
-    
-    SetRect(
-        &rowRect,
-        listRect->left + padding,
-        listRect->top + padding,
-        listRect->right - padding,
-        listRect->top + padding + rowHeight
-    );
-    
     int oldBackgroundMode = SetBkMode(hdc, TRANSPARENT);
     
     for (size_t i = (size_t)editor->firstVisibleRow; i < deck->cardCount; i++)
@@ -1471,6 +1502,39 @@ static void DrawEditorCardList(
     }
     
     SetBkMode(hdc, oldBackgroundMode);
+}
+
+static void DrawEditorScrollbar(
+    HDC hdc,
+    const RECT *listRect,
+    const Deck *deck,
+    const EditorView *editor
+)
+{
+    RECT trackRect;
+    RECT thumbRect;
+    
+    if (!GetEditorScrollbarRects(
+            listRect,
+            deck,
+            editor,
+            &trackRect,
+            &thumbRect))
+    {
+        return;
+    }
+    
+    FillRect(
+        hdc,
+        &trackRect,
+        GetSysColorBrush(COLOR_3DFACE)
+    );
+    
+    FillRect(
+        hdc,
+        &thumbRect,
+        GetSysColorBrush(COLOR_3DSHADOW)
+    );
 }
 
 /* =========================================================
@@ -2722,6 +2786,13 @@ void DrawEditorShell(
     };
     
     DrawEditorCardList(
+        hdc,
+        &cardListRect,
+        deck,
+        editor
+    );
+    
+    DrawEditorScrollbar(
         hdc,
         &cardListRect,
         deck,
