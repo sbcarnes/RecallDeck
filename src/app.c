@@ -131,6 +131,32 @@ static HWND CreateEditorTextField(
     return edit;
 }
 
+static void BeginNewCardDraft(
+    EditorView *editor
+)
+{
+    if (editor == NULL)
+    {
+        return;
+    }
+    
+    editor->hasSelection = FALSE;
+    editor->selectedCardIndex = 0;
+    
+    SendMessage(
+        editor->idEdit,
+        EM_SETREADONLY,
+        FALSE,
+        0
+    );
+    
+    SetWindowTextA(editor->idEdit, "");
+    SetWindowTextA(editor->questionEdit, "");
+    SetWindowTextA(editor->answerEdit, "");
+    
+    SetFocus(editor->idEdit);
+}
+
 /* =========================================================
    Private: review and session helpers
    ========================================================= */
@@ -2054,6 +2080,15 @@ BOOL HandleEditorCardClick(
         clientRect,
         &layout
     );
+    
+    if (PtInRect(&layout.newCard, mousePosition))
+    {
+        BeginNewCardDraft(
+            &app->editorView
+        );
+        
+        return TRUE;
+    }
     
     if (!PtInRect(&layout.cardList, mousePosition))
     {
