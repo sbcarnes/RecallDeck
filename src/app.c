@@ -26,6 +26,16 @@ static const int EDITOR_ROW_HEIGHT = 28;
 static const int EDITOR_ROW_GAP = 4;
 static const int EDITOR_SCROLLBAR_WIDTH = 16;
 
+typedef struct EditorLayout
+{
+    RECT cardList;
+    RECT newCard;
+    RECT question;
+    RECT answer;
+    RECT save;
+    RECT delete;
+} EditorLayout;
+
 /* =========================================================
    Private: initialization helpers
    ========================================================= */
@@ -667,12 +677,7 @@ static void GetModeTabRects(
 
 static void GetEditorLayoutRects(
     const RECT *clientRect,
-    RECT *cardListRect,
-    RECT *newCardRect,
-    RECT *questionRect,
-    RECT *answerRect,
-    RECT *saveRect,
-    RECT *deleteRect
+    EditorLayout *layout
 )
 {
     const int margin = 20;
@@ -687,7 +692,7 @@ static void GetEditorLayoutRects(
     int contentRight = clientRect->right - margin;
     
     SetRect(
-        cardListRect,
+        &layout->cardList,
         margin,
         contentTop + 24,
         margin + cardListWidth,
@@ -695,17 +700,17 @@ static void GetEditorLayoutRects(
     );
     
     SetRect(
-        newCardRect,
-        cardListRect->left,
-        cardListRect->bottom + 10,
-        cardListRect->right,
-        cardListRect->bottom + 10 + buttonHeight
+        &layout->newCard,
+        layout->cardList.left,
+        layout->cardList.bottom + 10,
+        layout->cardList.right,
+        layout->cardList.bottom + 10 + buttonHeight
     );
     
-    int editorLeft = cardListRect->right + gap;
+    int editorLeft = layout->cardList.right + gap;
     
     SetRect(
-        questionRect,
+        &layout->question,
         editorLeft,
         contentTop + 24,
         contentRight,
@@ -713,29 +718,27 @@ static void GetEditorLayoutRects(
     );
     
     SetRect(
-        answerRect,
+        &layout->answer,
         editorLeft,
-        questionRect->bottom + 50,
+        layout->question.bottom + 50,
         contentRight,
-        questionRect->bottom + 170
+        layout->question.bottom + 170
     );
     
     SetRect(
-        deleteRect,
+        &layout->delete,
         contentRight - buttonWidth,
-        answerRect->bottom + 20,
+        layout->answer.bottom + 20,
         contentRight,
-        answerRect->bottom + 20 + buttonHeight
+        layout->answer.bottom + 20 + buttonHeight
     );
     
-    
-    
     SetRect(
-        saveRect,
-        deleteRect->left - gap - buttonWidth,
-        deleteRect->top,
-        deleteRect->left - gap,
-        deleteRect->bottom
+        &layout->save,
+        layout->delete.left - gap - buttonWidth,
+        layout->delete.top,
+        layout->delete.left - gap,
+        layout->delete.bottom
     );
 }
 
@@ -2012,24 +2015,14 @@ BOOL HandleEditorCardClick(
     POINT mousePosition
 )
 {
-    RECT cardListRect;
-    RECT newCardRect;
-    RECT questionRect;
-    RECT answerRect;
-    RECT saveRect;
-    RECT deleteRect;
+    EditorLayout layout;
     
     GetEditorLayoutRects(
         clientRect,
-        &cardListRect,
-        &newCardRect,
-        &questionRect,
-        &answerRect,
-        &saveRect,
-        &deleteRect
+        &layout
     );
     
-    if (!PtInRect(&cardListRect, mousePosition))
+    if (!PtInRect(&layout.cardList, mousePosition))
     {
         return FALSE;
     }
@@ -2043,7 +2036,7 @@ BOOL HandleEditorCardClick(
         size_t rowIndex = i - (size_t)editor->firstVisibleRow;
         
         if (!GetEditorCardRowRect(
-                &cardListRect,
+                &layout.cardList,
                 rowIndex,
                 &rowRect))
         {
@@ -2148,26 +2141,16 @@ void UpdateEditorControls(
     
     GetClientRect(hwnd, &clientRect);
     
-    RECT cardListRect;
-    RECT newCardRect;
-    RECT questionRect;
-    RECT answerRect;
-    RECT saveRect;
-    RECT deleteRect;
+    EditorLayout layout;
     
     GetEditorLayoutRects(
         &clientRect,
-        &cardListRect,
-        &newCardRect,
-        &questionRect,
-        &answerRect,
-        &saveRect,
-        &deleteRect
+        &layout
     );
     
     int maxScrollRow =
         GetEditorMaxScrollRow(
-            &cardListRect,
+            &layout.cardList,
             &app->deck
         );
     
@@ -2183,19 +2166,19 @@ void UpdateEditorControls(
     
     MoveWindow(
         editor->questionEdit,
-        questionRect.left,
-        questionRect.top,
-        questionRect.right - questionRect.left,
-        questionRect.bottom - questionRect.top,
+        layout.question.left,
+        layout.question.top,
+        layout.question.right - layout.question.left,
+        layout.question.bottom - layout.question.top,
         TRUE
     );
     
     MoveWindow(
         editor->answerEdit,
-        answerRect.left,
-        answerRect.top,
-        answerRect.right - answerRect.left,
-        answerRect.bottom - answerRect.top,
+        layout.answer.left,
+        layout.answer.top,
+        layout.answer.right - layout.answer.left,
+        layout.answer.bottom - layout.answer.top,
         TRUE
     );
     
@@ -2210,24 +2193,14 @@ BOOL HandleEditorScroll(
     int wheelDelta
 )
 {
-    RECT cardListRect;
-    RECT newCardRect;
-    RECT questionRect;
-    RECT answerRect;
-    RECT saveRect;
-    RECT deleteRect;
+    EditorLayout layout;
     
     GetEditorLayoutRects(
         clientRect,
-        &cardListRect,
-        &newCardRect,
-        &questionRect,
-        &answerRect,
-        &saveRect,
-        &deleteRect
+        &layout
     );
     
-    if (!PtInRect(&cardListRect, mousePosition))
+    if (!PtInRect(&layout.cardList, mousePosition))
     {
         return FALSE;
     }
@@ -2236,7 +2209,7 @@ BOOL HandleEditorScroll(
     
     int maxScrollRow =
         GetEditorMaxScrollRow(
-            &cardListRect,
+            &layout.cardList,
             &app->deck
         );
     
@@ -2275,25 +2248,15 @@ BOOL BeginEditorScrollbarDrag(
     RECT trackRect;
     RECT thumbRect;
     
-    RECT cardListRect;
-    RECT newCardRect;
-    RECT questionRect;
-    RECT answerRect;
-    RECT saveRect;
-    RECT deleteRect;
+    EditorLayout layout;
     
     GetEditorLayoutRects(
         clientRect,
-        &cardListRect,
-        &newCardRect,
-        &questionRect,
-        &answerRect,
-        &saveRect,
-        &deleteRect
+        &layout
     );
     
     if (!GetEditorScrollbarRects(
-            &cardListRect,
+            &layout.cardList,
             &app->deck,
             editor,
             &trackRect,
@@ -2320,21 +2283,11 @@ BOOL UpdateEditorScrollbarDrag(
     POINT mousePosition
 )
 {
-    RECT cardListRect;
-    RECT newCardRect;
-    RECT questionRect;
-    RECT answerRect;
-    RECT saveRect;
-    RECT deleteRect;
+    EditorLayout layout;
     
     GetEditorLayoutRects(
         clientRect,
-        &cardListRect,
-        &newCardRect,
-        &questionRect,
-        &answerRect,
-        &saveRect,
-        &deleteRect
+        &layout
     );
     
     EditorView *editor = &app->editorView;
@@ -2348,7 +2301,7 @@ BOOL UpdateEditorScrollbarDrag(
     RECT thumbRect;
     
     if (!GetEditorScrollbarRects(
-            &cardListRect,
+            &layout.cardList,
             &app->deck,
             editor,
             &trackRect,
@@ -2365,7 +2318,7 @@ BOOL UpdateEditorScrollbarDrag(
     
     int maxScrollRow =
         GetEditorMaxScrollRow(
-            &cardListRect,
+            &layout.cardList,
             &app->deck
         );
     
@@ -2886,107 +2839,97 @@ void DrawEditorShell(
     const EditorView *editor
 )
 {
-    RECT cardListRect;
-    RECT newCardRect;
-    RECT questionRect;
-    RECT answerRect;
-    RECT saveRect;
-    RECT deleteRect;
+    EditorLayout layout;
     
     GetEditorLayoutRects(
         clientRect,
-        &cardListRect,
-        &newCardRect,
-        &questionRect,
-        &answerRect,
-        &saveRect,
-        &deleteRect
+        &layout
     );
     
     Rectangle(
         hdc,
-        cardListRect.left,
-        cardListRect.top,
-        cardListRect.right,
-        cardListRect.bottom
+        layout.cardList.left,
+        layout.cardList.top,
+        layout.cardList.right,
+        layout.cardList.bottom
     );
     
     RECT cardsLabelRect =
     {
-        cardListRect.left,
-        cardListRect.top - 24,
-        cardListRect.right,
-        cardListRect.top
+        layout.cardList.left,
+        layout.cardList.top - 24,
+        layout.cardList.right,
+        layout.cardList.top
     };
     
     DrawEditorCardList(
         hdc,
-        &cardListRect,
+        &layout.cardList,
         deck,
         editor
     );
     
     DrawEditorScrollbar(
         hdc,
-        &cardListRect,
+        &layout.cardList,
         deck,
         editor
     );
     
     Rectangle(
         hdc,
-        questionRect.left,
-        questionRect.top,
-        questionRect.right,
-        questionRect.bottom
+        layout.question.left,
+        layout.question.top,
+        layout.question.right,
+        layout.question.bottom
     );
     
     RECT questionLabelRect =
     {
-        questionRect.left,
-        questionRect.top - 24,
-        questionRect.right,
-        questionRect.top
+        layout.question.left,
+        layout.question.top - 24,
+        layout.question.right,
+        layout.question.top
     };
     
     Rectangle(
         hdc,
-        answerRect.left,
-        answerRect.top,
-        answerRect.right,
-        answerRect.bottom
+        layout.answer.left,
+        layout.answer.top,
+        layout.answer.right,
+        layout.answer.bottom
     );
     
     RECT answerLabelRect =
     {
-        answerRect.left,
-        answerRect.top - 24,
-        answerRect.right,
-        answerRect.top
+        layout.answer.left,
+        layout.answer.top - 24,
+        layout.answer.right,
+        layout.answer.top
     };
     
     Rectangle(
         hdc,
-        newCardRect.left,
-        newCardRect.top,
-        newCardRect.right,
-        newCardRect.bottom
+        layout.newCard.left,
+        layout.newCard.top,
+        layout.newCard.right,
+        layout.newCard.bottom
     );
     
     Rectangle(
         hdc,
-        saveRect.left,
-        saveRect.top,
-        saveRect.right,
-        saveRect.bottom
+        layout.save.left,
+        layout.save.top,
+        layout.save.right,
+        layout.save.bottom
     );
     
     Rectangle(
         hdc,
-        deleteRect.left,
-        deleteRect.top,
-        deleteRect.right,
-        deleteRect.bottom
+        layout.delete.left,
+        layout.delete.top,
+        layout.delete.right,
+        layout.delete.bottom
     );
     
     int oldBackgroundMode =
@@ -3023,7 +2966,7 @@ void DrawEditorShell(
         hdc,
         "New Card",
         -1,
-        &newCardRect,
+        &layout.newCard,
         DT_LEFT | DT_VCENTER | DT_SINGLELINE
     );
     
@@ -3031,7 +2974,7 @@ void DrawEditorShell(
         hdc,
         "Save",
         -1,
-        &saveRect,
+        &layout.save,
         DT_LEFT | DT_VCENTER | DT_SINGLELINE
     );
     
@@ -3039,7 +2982,7 @@ void DrawEditorShell(
         hdc,
         "Delete",
         -1,
-        &deleteRect,
+        &layout.delete,
         DT_LEFT | DT_VCENTER | DT_SINGLELINE
     );
     
