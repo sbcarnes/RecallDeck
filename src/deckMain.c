@@ -484,26 +484,52 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             {
                 InvalidateRect(hwnd, NULL, FALSE);
             }
-            
-            /*if (HandleDiagnosticsScroll(
-                &app,
-                &clientRect,
-                mousePosition,
-                wheelDelta
-            ))
-            {
-                InvalidateRect(
-                    hwnd,
-                    NULL,
-                    FALSE
-                );
-            }*/
         }
         break;
         case WM_CAPTURECHANGED:
         {
             app.editorView.isScrollbarDragging = FALSE;
             app.editorView.scrollbarDragOffset = 0;
+        }
+        break;
+        case WM_COMMAND:
+        {
+            if (lParam != 0 &&
+                (HWND)lParam == app.editorView.idEdit &&
+                HIWORD(wParam) == EN_CHANGE)
+            {
+                if (ClearEditorValidation(
+                        &app.editorView))
+                {
+                    InvalidateRect(
+                        hwnd,
+                        NULL,
+                        FALSE
+                    );
+                }
+            }
+        }
+        break;
+        case WM_TIMER:
+        {
+            if (wParam == EDITOR_VALIDATION_TIMER_ID &&
+                app.editorView.validationPulseTicks > 0)
+            {
+                app.editorView.validationPulseTicks--;
+                
+                if (app.editorView.validationPulseTicks == 0)
+                {
+                    KillTimer(
+                        hwnd,
+                        EDITOR_VALIDATION_TIMER_ID
+                    );
+                }
+                
+                if (app.mode == APP_MODE_EDITOR)
+                {
+                    InvalidateRect(hwnd, NULL, FALSE);
+                }
+            }
         }
         break;
         case WM_SIZE:
@@ -520,6 +546,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             DestroyWindow(hwnd);
         break;
         case WM_DESTROY:
+            KillTimer(hwnd, EDITOR_VALIDATION_TIMER_ID);
             PostQuitMessage(0);
         break;
         default:

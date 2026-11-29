@@ -4,6 +4,8 @@
 #include <windows.h>
 #include "deck.h"
 
+#define EDITOR_VALIDATION_TIMER_ID 1
+
 /* =========================================================
    Types
    ========================================================= */
@@ -89,6 +91,10 @@ typedef struct EditorView
     
     BOOL isScrollbarDragging;
     int scrollbarDragOffset;
+    
+    const char *validationMessage;
+    BOOL validationPassed;
+    int validationPulseTicks;
 } EditorView;
 
 typedef struct DeckLoadStatus
@@ -194,6 +200,10 @@ BOOL HandleDiagnosticsScroll(
     const RECT *clientRect,
     POINT mousePosition,
     int wheelDelta
+);
+
+BOOL ClearEditorValidation(
+    EditorView *editor
 );
 
 BOOL HandleEditorCardClick(

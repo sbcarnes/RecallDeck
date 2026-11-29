@@ -26,6 +26,9 @@ static const int EDITOR_ROW_HEIGHT = 28;
 static const int EDITOR_ROW_GAP = 4;
 static const int EDITOR_SCROLLBAR_WIDTH = 16;
 
+static const int EDITOR_VALIDATION_PULSE_TICKS = 20;
+static const int EDITOR_VALIDATION_TIMER_INTERVAL = 40;
+
 typedef struct EditorLayout
 {
     RECT cardList;
@@ -35,6 +38,7 @@ typedef struct EditorLayout
     RECT answer;
     RECT save;
     RECT delete;
+    RECT feedback;
 } EditorLayout;
 
 /* =========================================================
@@ -201,6 +205,35 @@ static const char *ValidateNewCardId(
     }
     
     return NULL;
+}
+
+static void BeginEditorValidationFeedback(
+    EditorView *editor,
+    const char *errorMessage
+)
+{
+    editor->validationPassed = errorMessage == NULL;
+    
+    editor->validationMessage =
+        editor->validationPassed
+            ? "Card ID validation passed."
+            : errorMessage;
+    
+    HWND parent = GetParent(editor->idEdit);
+    
+    if (SetTimer(
+            parent,
+            EDITOR_VALIDATION_TIMER_ID,
+            EDITOR_VALIDATION_TIMER_INTERVAL,
+            NULL) != 0)
+    {
+        editor->validationPulseTicks =
+            EDITOR_VALIDATION_PULSE_TICKS;
+    }
+    else
+    {
+        editor->validationPulseTicks = 0;
+    }
 }
 
 /* =========================================================
@@ -821,6 +854,14 @@ static void GetEditorLayoutRects(
         layout->delete.top,
         layout->delete.left - gap,
         layout->delete.bottom
+    );
+    
+    SetRect(
+        &layout->feedback,
+        editorLeft,
+        layout->save.top,
+        layout->save.left - 10,
+        layout->save.bottom
     );
 }
 
@@ -1622,6 +1663,63 @@ static void DrawEditorScrollbar(
     );
 }
 
+static void DrawEditorSaveBackground(
+    HDC hdc,
+    const RECT *saveRect,
+    const EditorView *editor
+)
+{
+    COLORREF normalColor = GetSysColor(COLOR_WINDOW);
+    
+    COLORREF feedbackColor =
+        editor->validationPassed
+            ? RGB(145, 200, 155)
+            : RGB(210, 125, 125);
+    
+    double intensity =
+        (double)editor->validationPulseTicks /
+        EDITOR_VALIDATION_PULSE_TICKS;
+    
+    int red =
+        GetRValue(normalColor) +
+        (int)((GetRValue(feedbackColor) -
+               GetRValue(normalColor)) * intensity);
+    
+    int green =
+        GetGValue(normalColor) +
+        (int)((GetGValue(feedbackColor) -
+               GetGValue(normalColor)) * intensity);
+    
+    int blue =
+        GetBValue(normalColor) +
+        (int)((GetBValue(feedbackColor) -
+               GetBValue(normalColor)) * intensity);
+    
+    HBRUSH brush = CreateSolidBrush(
+        RGB(red, green, blue)
+    );
+    
+    if (brush != NULL)
+    {
+        FillRect(hdc, saveRect, brush);
+        DeleteObject(brush);
+    }
+    else
+    {
+        FillRect(
+            hdc,
+            saveRect,
+            GetSysColorBrush(COLOR_WINDOW)
+        );
+    }
+    
+    FrameRect(
+        hdc,
+        saveRect,
+        GetSysColorBrush(COLOR_WINDOWFRAME)
+    );
+}
+
 /* =========================================================
    Public: initialization
    ========================================================= */
@@ -1766,6 +1864,10 @@ BOOL InitializeEditorControls(
     app->editorView.firstVisibleRow = 0;
     app->editorView.isScrollbarDragging = FALSE;
     app->editorView.scrollbarDragOffset = 0;
+    
+    app->editorView.validationMessage = NULL;
+    app->editorView.validationPassed = FALSE;
+    app->editorView.validationPulseTicks = 0;
     
     return app->editorView.questionEdit != NULL &&
            app->editorView.answerEdit != NULL &&
@@ -2114,6 +2216,27 @@ BOOL HandleDiagnosticsScroll(
     return TRUE;
 }
 
+BOOL ClearEditorValidation(
+    EditorView *editor
+)
+{
+    BOOL hadFeedback = editor->validationMessage != NULL;
+    
+    if (editor->validationPulseTicks > 0)
+    {
+        KillTimer(
+            GetParent(editor->idEdit),
+            EDITOR_VALIDATION_TIMER_ID
+        );
+    }
+    
+    editor->validationMessage = NULL;
+    editor->validationPassed = FALSE;
+    editor->validationPulseTicks = 0;
+    
+    return hadFeedback;
+}
+
 BOOL HandleEditorCardClick(
     AppState *app,
     const RECT *clientRect,
@@ -2131,6 +2254,8 @@ BOOL HandleEditorCardClick(
     
     if (PtInRect(&layout.newCard, mousePosition))
     {
+        ClearEditorValidation(&app->editorView);
+        
         BeginNewCardDraft(
             &app->editorView
         );
@@ -2172,24 +2297,10 @@ BOOL HandleEditorCardClick(
             }
         }
         
-        if (errorMessage != NULL)
-        {
-            MessageBoxA(
-                GetParent(editor->idEdit),
-                errorMessage,
-                "Invalid Card ID",
-                MB_OK | MB_ICONWARNING
-            );
-        }
-        else
-        {
-            MessageBoxA(
-                GetParent(editor->idEdit),
-                "Card ID validation passed.",
-                "Validation",
-                MB_OK | MB_ICONINFORMATION
-            );
-        }
+        BeginEditorValidationFeedback(
+            editor,
+            errorMessage
+        );
         
         return TRUE;
     }
@@ -2215,6 +2326,8 @@ BOOL HandleEditorCardClick(
         
         if (PtInRect(&rowRect, mousePosition))
         {
+            ClearEditorValidation(&app->editorView);
+            
             if (editor->hasSelection &&
                 editor->selectedCardIndex == i)
             {
@@ -3117,12 +3230,10 @@ void DrawEditorShell(
         layout.newCard.bottom
     );
     
-    Rectangle(
+    DrawEditorSaveBackground(
         hdc,
-        layout.save.left,
-        layout.save.top,
-        layout.save.right,
-        layout.save.bottom
+        &layout.save,
+        editor
     );
     
     Rectangle(
@@ -3194,6 +3305,28 @@ void DrawEditorShell(
         &layout.delete,
         DT_LEFT | DT_VCENTER | DT_SINGLELINE
     );
+    
+    if (editor->validationMessage != NULL &&
+        layout.feedback.right > layout.feedback.left)
+    {
+        COLORREF oldTextColor =
+            SetTextColor(
+                hdc,
+                editor->validationPassed
+                    ? RGB(45, 110, 65)
+                    : RGB(165, 45, 45)
+            );
+            
+        DrawTextA(
+            hdc,
+            editor->validationMessage,
+            -1,
+            &layout.feedback,
+            DT_LEFT | DT_WORDBREAK | DT_NOPREFIX
+        );
+        
+        SetTextColor(hdc, oldTextColor);
+    }
     
     SetBkMode(
         hdc,
