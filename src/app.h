@@ -78,6 +78,7 @@ typedef struct FlashcardView
 
 typedef struct EditorView
 {
+    HWND idEdit;
     HWND questionEdit;
     HWND answerEdit;
     

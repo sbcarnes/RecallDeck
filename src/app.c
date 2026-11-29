@@ -30,6 +30,7 @@ typedef struct EditorLayout
 {
     RECT cardList;
     RECT newCard;
+    RECT id;
     RECT question;
     RECT answer;
     RECT save;
@@ -100,15 +101,16 @@ static void InitializeFlashcardView(
 
 static HWND CreateEditorTextField(
     HWND parent,
-    int controlId
+    int controlId,
+    DWORD styles,
+    unsigned int textLimit
 )
 {
     HWND edit = CreateWindowExA(
         WS_EX_CLIENTEDGE,
         "EDIT",
         "",
-        WS_CHILD | WS_VSCROLL | ES_MULTILINE |
-        ES_AUTOVSCROLL | ES_WANTRETURN,
+        WS_CHILD | styles,
         0, 0, 0, 0,
         parent,
         (HMENU)(INT_PTR)controlId,
@@ -121,7 +123,7 @@ static HWND CreateEditorTextField(
         SendMessage(
             edit,
             EM_SETLIMITTEXT,
-            255,
+            textLimit,
             0
         );
     }
@@ -710,19 +712,27 @@ static void GetEditorLayoutRects(
     int editorLeft = layout->cardList.right + gap;
     
     SetRect(
-        &layout->question,
+        &layout->id,
         editorLeft,
         contentTop + 24,
         contentRight,
-        contentTop + 124
+        contentTop + 52
+    );
+    
+    SetRect(
+        &layout->question,
+        editorLeft,
+        layout->id.bottom + 32,
+        contentRight,
+        layout->id.bottom + 102
     );
     
     SetRect(
         &layout->answer,
         editorLeft,
-        layout->question.bottom + 50,
+        layout->question.bottom + 32,
         contentRight,
-        layout->question.bottom + 170
+        layout->question.bottom + 132
     );
     
     SetRect(
@@ -1655,16 +1665,39 @@ BOOL InitializeEditorControls(
     AppState *app
 )
 {
-    app->editorView.questionEdit = CreateEditorTextField(hwnd, 1001);
+    app->editorView.questionEdit = 
+        CreateEditorTextField(
+            hwnd,
+            1001,
+            WS_VSCROLL | ES_MULTILINE |
+            ES_AUTOVSCROLL | ES_WANTRETURN,
+            255
+        );
     
-    app->editorView.answerEdit = CreateEditorTextField(hwnd, 1002);
+    app->editorView.answerEdit = 
+        CreateEditorTextField(
+            hwnd,
+            1002,
+            WS_VSCROLL | ES_MULTILINE |
+            ES_AUTOVSCROLL | ES_WANTRETURN,
+            255
+        );
+    
+    app->editorView.idEdit = 
+        CreateEditorTextField(
+            hwnd,
+            1003,
+            ES_AUTOHSCROLL,
+            63
+        );
     
     app->editorView.firstVisibleRow = 0;
     app->editorView.isScrollbarDragging = FALSE;
     app->editorView.scrollbarDragOffset = 0;
     
     return app->editorView.questionEdit != NULL &&
-           app->editorView.answerEdit != NULL;
+           app->editorView.answerEdit != NULL &&
+           app->editorView.idEdit != NULL;
 }
 
 /* =========================================================
@@ -2059,6 +2092,18 @@ BOOL HandleEditorCardClick(
             editor->selectedCardIndex = i;
             
             SetWindowTextA(
+                editor->idEdit,
+                card->id
+            );
+            
+            SendMessage(
+                editor->idEdit,
+                EM_SETREADONLY,
+                TRUE,
+                0
+            );
+            
+            SetWindowTextA(
                 editor->questionEdit,
                 card->frontText
             );
@@ -2124,7 +2169,9 @@ void UpdateEditorControls(
 {
     EditorView *editor = &app->editorView;
     
-    if (editor->questionEdit == NULL || editor->answerEdit == NULL)
+    if (editor->questionEdit == NULL ||
+        editor->answerEdit == NULL ||
+        editor->idEdit == NULL)
     {
         return;
     }
@@ -2133,6 +2180,7 @@ void UpdateEditorControls(
     {
         ShowWindow(editor->questionEdit, SW_HIDE);
         ShowWindow(editor->answerEdit, SW_HIDE);
+        ShowWindow(editor->idEdit, SW_HIDE);
         
         return;
     }
@@ -2165,6 +2213,15 @@ void UpdateEditorControls(
     }
     
     MoveWindow(
+        editor->idEdit,
+        layout.id.left,
+        layout.id.top,
+        layout.id.right - layout.id.left,
+        layout.id.bottom - layout.id.top,
+        TRUE
+    );
+    
+    MoveWindow(
         editor->questionEdit,
         layout.question.left,
         layout.question.top,
@@ -2184,6 +2241,7 @@ void UpdateEditorControls(
     
     ShowWindow(editor->questionEdit, SW_SHOW);
     ShowWindow(editor->answerEdit, SW_SHOW);
+    ShowWindow(editor->idEdit, SW_SHOW);
 }
 
 BOOL HandleEditorScroll(
@@ -2876,6 +2934,14 @@ void DrawEditorShell(
         editor
     );
     
+    RECT idLabelRect =
+    {
+        layout.id.left,
+        layout.id.top - 24,
+        layout.id.right,
+        layout.id.top
+    };
+    
     Rectangle(
         hdc,
         layout.question.left,
@@ -2943,6 +3009,14 @@ void DrawEditorShell(
         "Cards",
         -1,
         &cardsLabelRect,
+        DT_LEFT | DT_VCENTER | DT_SINGLELINE
+    );
+    
+    DrawText(
+        hdc,
+        "Card ID",
+        -1,
+        &idLabelRect,
         DT_LEFT | DT_VCENTER | DT_SINGLELINE
     );
     
