@@ -158,6 +158,52 @@ static void BeginNewCardDraft(
 }
 
 /* =========================================================
+   Private: editor validation helpers
+   ========================================================= */
+
+static const char *ValidateNewCardId(
+    const Deck *deck,
+    const char *id
+)
+{
+    if (id[0] == '\0')
+    {
+        return "Card ID cannot be empty.";
+    }
+    
+    if (strlen(id) >= sizeof(deck->cards[0].id))
+    {
+        return "Card ID is too long.";
+    }
+    
+    for (size_t i = 0; id[i] != '\0'; i++)
+    {
+        char c = id[i];
+        
+        BOOL isValidCharacter =
+            (c >= 'a' && c <= 'z') ||
+            (c >= 'A' && c <= 'Z') ||
+            (c >= '0' && c <= '9') ||
+            c == '_';
+        
+        if (!isValidCharacter)
+        {
+            return "Use only letters, numbers and underscores.";
+        }
+    }
+    
+    for (size_t i = 0; i < deck->cardCount; i++)
+    {
+        if (strcmp(deck->cards[i].id, id) == 0)
+        {
+            return "Card ID already exists.";
+        }
+    }
+    
+    return NULL;
+}
+
+/* =========================================================
    Private: review and session helpers
    ========================================================= */
    
@@ -2081,6 +2127,8 @@ BOOL HandleEditorCardClick(
         &layout
     );
     
+    EditorView *editor = &app->editorView;
+    
     if (PtInRect(&layout.newCard, mousePosition))
     {
         BeginNewCardDraft(
@@ -2090,12 +2138,66 @@ BOOL HandleEditorCardClick(
         return TRUE;
     }
     
+    if (PtInRect(&layout.save, mousePosition))
+    {
+        char id[sizeof(app->deck.cards[0].id)];
+        
+        GetWindowTextA(
+            editor->idEdit,
+            id,
+            sizeof(id)
+        );
+        
+        const char *errorMessage = NULL;
+        
+        if (!editor->hasSelection)
+        {
+            errorMessage = ValidateNewCardId(
+                &app->deck,
+                id
+            );
+        }
+        else
+        {
+            if (editor->selectedCardIndex >= app->deck.cardCount)
+            {
+                errorMessage = "Invalid card selection.";
+            }
+            else if (strcmp(
+                id,
+                app->deck.cards[editor->selectedCardIndex].id
+            ) != 0)
+            {
+                errorMessage = "An existing card's ID cannot be changed.";
+            }
+        }
+        
+        if (errorMessage != NULL)
+        {
+            MessageBoxA(
+                GetParent(editor->idEdit),
+                errorMessage,
+                "Invalid Card ID",
+                MB_OK | MB_ICONWARNING
+            );
+        }
+        else
+        {
+            MessageBoxA(
+                GetParent(editor->idEdit),
+                "Card ID validation passed.",
+                "Validation",
+                MB_OK | MB_ICONINFORMATION
+            );
+        }
+        
+        return TRUE;
+    }
+    
     if (!PtInRect(&layout.cardList, mousePosition))
     {
         return FALSE;
     }
-    
-    EditorView *editor = &app->editorView;
     
     for (size_t i = (size_t)editor->firstVisibleRow; i < app->deck.cardCount; i++)
     {
@@ -2113,8 +2215,6 @@ BOOL HandleEditorCardClick(
         
         if (PtInRect(&rowRect, mousePosition))
         {
-            //EditorView *editor = &app->editorView;
-            
             if (editor->hasSelection &&
                 editor->selectedCardIndex == i)
             {
