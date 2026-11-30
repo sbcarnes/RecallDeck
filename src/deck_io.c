@@ -468,6 +468,20 @@ int ReadDeckFile(
     size_t bufferSize
 )
 {
+    // Assert buffer access is safe
+    if (buffer == NULL || bufferSize == 0)
+    {
+        return 0;
+    }
+    
+    // Initialize buffer as an empty string
+    buffer[0] = '\0';
+    
+    if (filePath == NULL)
+    {
+        return 0;
+    }
+    
     FILE *file = fopen(filePath, "rb");
     
     if (file == NULL)
@@ -482,9 +496,23 @@ int ReadDeckFile(
             file
         );
     
+    if (bytesRead == bufferSize - 1)
+    {
+        if (fgetc(file) != EOF || ferror(file) != 0)
+        {
+            fclose(file);
+            buffer[0] = '\0';
+            return 0;
+        }
+    }
+    
     buffer[bytesRead] = '\0';
     
-    fclose(file);
+    if (fclose(file) != 0)
+    {
+        buffer[0] = '\0';
+        return 0;
+    }
     
     return 1;
 }
