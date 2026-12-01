@@ -8,8 +8,7 @@
 
 static BOOL SetCardDueDate(Flashcard *card, unsigned int intervalDays);
 
-static const char DEFAULT_DECK_FILE_PATH[] = "../decks/deck_01.json";
-static const char DEFAULT_PROGRESS_FILE_PATH[] = "../decks/deck_01_progress.json";
+static const char DEFAULT_DECK_FILE_PATH[] = "../decks/java_test.json";
 
 static const int DIAGNOSTIC_PANEL_WIDTH = 300;
 static const int DIAGNOSTIC_PANEL_MARGIN = 20;
@@ -1729,6 +1728,66 @@ static void DrawEditorSaveBackground(
    Private: deck loading
    ========================================================= */
 
+static BOOL BuildProgressFilePath(
+    const char *deckFilePath,
+    char *progressFilePath,
+    size_t progressFilePathSize
+)
+{
+    const char extension[] = ".json";
+    const char progressSuffix[] = "_progress.json";
+
+    size_t pathLength = strlen(deckFilePath);
+    size_t extensionLength = sizeof(extension) - 1;
+    size_t suffixLength = sizeof(progressSuffix) - 1;
+
+    // Require a JSON file extension
+    if (pathLength <= extensionLength ||
+        _stricmp(
+            deckFilePath + pathLength - extensionLength,
+            extension
+        ) != 0)
+    {
+        return FALSE;
+    }
+
+    // Prevent progress files from being loaded as decks
+    if (pathLength >= suffixLength &&
+        _stricmp(
+            deckFilePath + pathLength - suffixLength,
+            progressSuffix
+        ) == 0)
+    {
+        return FALSE;
+    }
+
+    size_t stemLength = pathLength - extensionLength;
+
+    // Ensure the complete progress path fits
+    if (stemLength >= progressFilePathSize ||
+        sizeof(progressSuffix) >
+            progressFilePathSize - stemLength)
+    {
+        return FALSE;
+    }
+
+    // Copy original path without its extension
+    memcpy(
+        progressFilePath,
+        deckFilePath,
+        stemLength
+    );
+
+    // Append progress suffix and null terminator
+    memcpy(
+        progressFilePath + stemLength,
+        progressSuffix,
+        sizeof(progressSuffix)
+    );
+
+    return TRUE;
+}
+
 static void ResetDeckViewState(
     AppState *app
 )
@@ -1750,16 +1809,47 @@ static void ResetDeckViewState(
 }
 
 static BOOL LoadActiveDeck(
-    AppState *app
+    AppState *app,
+    const char *deckFilePath
 )
 {
+    if (app == NULL || deckFilePath == NULL ||
+        deckFilePath[0] == '\0')
+    {
+        return FALSE;
+    }
+    
+    char candidateDeckFilePath[MAX_PATH];
+    char candidateProgressFilePath[MAX_PATH];
+    
+    DWORD pathLength = GetFullPathNameA(
+        deckFilePath,
+        sizeof(candidateDeckFilePath),
+        candidateDeckFilePath,
+        NULL
+    );
+    
+    if (pathLength == 0 ||
+        pathLength >= sizeof(candidateDeckFilePath))
+    {
+        return FALSE;
+    }
+    
+    if (!BuildProgressFilePath(
+            candidateDeckFilePath,
+            candidateProgressFilePath,
+            sizeof(candidateProgressFilePath)))
+    {
+        return FALSE;
+    }
+    
     char deckFileText[8192];
     Deck candidateDeck = {0};
     DeckLoadStatus candidateStatus = {0};
     
     candidateStatus.fileLoaded =
         ReadDeckFile(
-            app->deckFilePath,
+            candidateDeckFilePath,
             deckFileText,
             sizeof(deckFileText)
         );
@@ -1822,7 +1912,7 @@ static BOOL LoadActiveDeck(
         
     }
     
-    DWORD attributes = GetFileAttributesA(app->progressFilePath);
+    DWORD attributes = GetFileAttributesA(candidateProgressFilePath);
     
     if (attributes == INVALID_FILE_ATTRIBUTES)
     {
@@ -1833,9 +1923,14 @@ static BOOL LoadActiveDeck(
     }
     else
     {
+        if (attributes & FILE_ATTRIBUTE_DIRECTORY)
+        {
+            return FALSE;
+        }
+        
         candidateStatus.progressLoaded =
             LoadDeckProgress(
-                app->progressFilePath,
+                candidateProgressFilePath,
                 &candidateDeck
             );
         
@@ -1851,7 +1946,15 @@ static BOOL LoadActiveDeck(
     app->deck = candidateDeck;
     app->deckLoadStatus = candidateStatus;
     
-    ResetDeckViewState(app);
+    strcpy(
+        app->deckFilePath,
+        candidateDeckFilePath
+    );
+    
+    strcpy(
+        app->progressFilePath,
+        candidateProgressFilePath
+    );
     
     if (app->deck.reviewCount > 0)
     {
@@ -1861,6 +1964,8 @@ static BOOL LoadActiveDeck(
     {
         app->reviewMode = REVIEW_MODE_NO_CARDS_DUE;
     }
+    
+    ResetDeckViewState(app);
     
     return TRUE;
 }
@@ -1874,23 +1979,19 @@ void InitializeApp(HWND hwnd, AppState *app)
     GetClientRect(hwnd, &app->clientRect);
     
     app->mode = APP_MODE_REVIEW;
-    
     app->reviewMode = REVIEW_MODE_ACTIVE;
     
     app->diagnosticScrollOffset = 0;
     
     app->reviewSessionType = REVIEW_SESSION_SCHEDULED;
     
-    strcpy(app->deckFilePath, DEFAULT_DECK_FILE_PATH);
-    
-    strcpy(app->progressFilePath, DEFAULT_PROGRESS_FILE_PATH);
-    
     InitializeFlashcardView(
         &app->cardView
     );
     
-    //LoadActiveDeck(app);
-    if (!LoadActiveDeck(app))
+    if (!LoadActiveDeck(
+            app,
+            DEFAULT_DECK_FILE_PATH))
     {
         app->reviewMode = REVIEW_MODE_NO_CARDS_DUE;
         
