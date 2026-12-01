@@ -1724,98 +1724,118 @@ static void DrawEditorSaveBackground(
    Private: deck loading
    ========================================================= */
 
-static void LoadActiveDeck(
+static BOOL LoadActiveDeck(
     AppState *app
 )
 {
     char deckFileText[8192];
+    Deck candidateDeck = {0};
+    DeckLoadStatus candidateStatus = {0};
     
-    app->deckLoadStatus.fileLoaded =
+    candidateStatus.fileLoaded =
         ReadDeckFile(
             app->deckFilePath,
             deckFileText,
             sizeof(deckFileText)
         );
     
-    if (app->deckLoadStatus.fileLoaded)
+    if (!candidateStatus.fileLoaded)
     {
-        app->deckLoadStatus.nameLoaded =
-            ExtractDeckName(
-                deckFileText,
-                app->deckLoadStatus.deckName,
-                sizeof(app->deckLoadStatus.deckName)
-            );
+        return FALSE;
+    }
     
-        int parsedCardCount = CountDeckCards(deckFileText);
+    candidateStatus.nameLoaded =
+        ExtractDeckName(
+            deckFileText,
+            candidateStatus.deckName,
+            sizeof(candidateStatus.deckName)
+        );
+    
+    if (!candidateStatus.nameLoaded)
+    {
+        return FALSE;
+    }
+
+    int parsedCardCount = CountDeckCards(deckFileText);
+    
+    if (parsedCardCount < 0 || parsedCardCount > MAX_CARDS)
+    {
+        return FALSE;
+    }
+    
+    candidateStatus.cardCountLoaded = TRUE;
+    candidateStatus.cardCount = parsedCardCount;
+    
+    candidateDeck.cardCount = (size_t)parsedCardCount;
+    
+    for (size_t i = 0; i < candidateDeck.cardCount; i++)
+    {
+        char cardId[64];
+        char frontText[256];
+        char backText[256];
         
-        if (parsedCardCount >= 0 && parsedCardCount <= MAX_CARDS)
-        {
-            app->deckLoadStatus.cardCountLoaded = TRUE;
-            app->deckLoadStatus.cardCount = parsedCardCount;
-            
-            app->deck.cardCount = (size_t)parsedCardCount;
-            app->deck.currentIndex = 0;
-        }
-        else
-        {
-            app->deckLoadStatus.cardCountLoaded = FALSE;
-            app->deckLoadStatus.cardCount = 0;
-            app->deck.cardCount = 0;
-        }
-        
-        for (size_t i = 0; i < app->deck.cardCount; i++)
-        {
-            char cardId[64];
-            char frontText[256];
-            char backText[256];
-            
-            if (!ExtractCardFields(
-                    deckFileText,
-                    i,
-                    cardId,
-                    sizeof(cardId),
-                    frontText,
-                    sizeof(frontText),
-                    backText,
-                    sizeof(backText)))
-            {
-                // Deck parsing failed
-                // Don't silently construct half a deck
-                app->deck.cardCount = 0;
-                break;
-            }
-            
-            InitializeFlashcard(
-                &app->deck.cards[i],
+        if (!ExtractCardFields(
+                deckFileText,
+                i,
                 cardId,
+                sizeof(cardId),
                 frontText,
-                backText
-            );
-            
-            app->deck.reviewOrder[i] = i;
+                sizeof(frontText),
+                backText,
+                sizeof(backText)))
+        {
+            // Discard incomplete candidate deck
+            return FALSE;
         }
         
-        app->deckLoadStatus.progressLoaded =
-            LoadDeckProgress(
-                app->progressFilePath,
-                &app->deck
-            );
+        InitializeFlashcard(
+            &candidateDeck.cards[i],
+            cardId,
+            frontText,
+            backText
+        );
         
-        app->deck.retryCount = 0;
-        app->deck.retryPosition = 0;
-        
-        BuildDueReviewOrder(&app->deck);
-        ShuffleReviewOrder(&app->deck);
-        
-        if (app->deck.reviewCount > 0)
+    }
+    
+    DWORD attributes = GetFileAttributesA(app->progressFilePath);
+    
+    if (attributes == INVALID_FILE_ATTRIBUTES)
+    {
+        if (GetLastError() != ERROR_FILE_NOT_FOUND)
         {
-            app->reviewMode = REVIEW_MODE_ACTIVE;
-        }
-        else
-        {
-            app->reviewMode = REVIEW_MODE_NO_CARDS_DUE;
+            return FALSE;
         }
     }
+    else
+    {
+        candidateStatus.progressLoaded =
+            LoadDeckProgress(
+                app->progressFilePath,
+                &candidateDeck
+            );
+        
+        if (!candidateStatus.progressLoaded)
+        {
+            return FALSE;
+        }
+    }
+    
+    BuildDueReviewOrder(&candidateDeck);
+    ShuffleReviewOrder(&candidateDeck);
+    
+    app->deck = candidateDeck;
+    app->deckLoadStatus = candidateStatus;
+    
+    if (app->deck.reviewCount > 0)
+    {
+        app->reviewMode = REVIEW_MODE_ACTIVE;
+    }
+    else
+    {
+        app->reviewMode = REVIEW_MODE_NO_CARDS_DUE;
+    }
+    
+    return TRUE;
 }
 
 /* =========================================================
@@ -1842,7 +1862,18 @@ void InitializeApp(HWND hwnd, AppState *app)
         &app->cardView
     );
     
-    LoadActiveDeck(app);
+    //LoadActiveDeck(app);
+    if (!LoadActiveDeck(app))
+    {
+        app->reviewMode = REVIEW_MODE_NO_CARDS_DUE;
+        
+        MessageBoxA(
+            hwnd,
+            "Unable to load the default deck.",
+            "Deck Loading Error",
+            MB_OK | MB_ICONERROR
+        );
+    }
 }
 
 BOOL InitializeEditorControls(
