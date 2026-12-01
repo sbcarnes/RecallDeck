@@ -115,6 +115,9 @@ typedef struct AppState
     BOOL trackingMouseLeave;
     
     Deck deck;
+    char deckFilePath[MAX_PATH];
+    char progressFilePath[MAX_PATH];
+    
     FlashcardView cardView;
     EditorView editorView;
     

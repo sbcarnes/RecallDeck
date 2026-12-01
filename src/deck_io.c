@@ -496,6 +496,13 @@ int ReadDeckFile(
             file
         );
     
+    if (ferror(file) != 0)
+    {
+        fclose(file);
+        buffer[0] = '\0';
+        return 0;
+    }
+    
     if (bytesRead == bufferSize - 1)
     {
         if (fgetc(file) != EOF || ferror(file) != 0)

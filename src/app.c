@@ -8,8 +8,8 @@
 
 static BOOL SetCardDueDate(Flashcard *card, unsigned int intervalDays);
 
-static const char DECK_FILE_PATH[] = "../decks/deck_01.json";
-static const char PROGRESS_FILE_PATH[] = "../decks/deck_01_progress.json";
+static const char DEFAULT_DECK_FILE_PATH[] = "../decks/deck_01.json";
+static const char DEFAULT_PROGRESS_FILE_PATH[] = "../decks/deck_01_progress.json";
 
 static const int DIAGNOSTIC_PANEL_WIDTH = 300;
 static const int DIAGNOSTIC_PANEL_MARGIN = 20;
@@ -1736,6 +1736,10 @@ void InitializeApp(HWND hwnd, AppState *app)
     
     app->reviewSessionType = REVIEW_SESSION_SCHEDULED;
     
+    strcpy(app->deckFilePath, DEFAULT_DECK_FILE_PATH);
+    
+    strcpy(app->progressFilePath, DEFAULT_PROGRESS_FILE_PATH);
+    
     InitializeFlashcardView(
         &app->cardView
     );
@@ -1744,7 +1748,7 @@ void InitializeApp(HWND hwnd, AppState *app)
     
     app->deckLoadStatus.fileLoaded =
         ReadDeckFile(
-            DECK_FILE_PATH,
+            app->deckFilePath,
             deckFileText,
             sizeof(deckFileText)
         );
@@ -1809,7 +1813,7 @@ void InitializeApp(HWND hwnd, AppState *app)
         
         app->deckLoadStatus.progressLoaded =
             LoadDeckProgress(
-                PROGRESS_FILE_PATH,
+                app->progressFilePath,
                 &app->deck
             );
         
@@ -1975,7 +1979,7 @@ int SaveCurrentProgress(
 )
 {
     return SaveDeckProgress(
-        PROGRESS_FILE_PATH,
+        app->progressFilePath,
         &app->deck
     );
 }
