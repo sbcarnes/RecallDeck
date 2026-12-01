@@ -147,6 +147,13 @@ static void BeginNewCardDraft(
     editor->hasSelection = FALSE;
     editor->selectedCardIndex = 0;
     
+    if (editor->idEdit == NULL ||
+        editor->questionEdit == NULL ||
+        editor->answerEdit == NULL)
+    {
+        return;
+    }
+    
     SendMessage(
         editor->idEdit,
         EM_SETREADONLY,
@@ -157,8 +164,6 @@ static void BeginNewCardDraft(
     SetWindowTextA(editor->idEdit, "");
     SetWindowTextA(editor->questionEdit, "");
     SetWindowTextA(editor->answerEdit, "");
-    
-    SetFocus(editor->idEdit);
 }
 
 /* =========================================================
@@ -1724,6 +1729,26 @@ static void DrawEditorSaveBackground(
    Private: deck loading
    ========================================================= */
 
+static void ResetDeckViewState(
+    AppState *app
+)
+{
+    app->reviewSessionType = REVIEW_SESSION_SCHEDULED;
+    app->diagnosticScrollOffset = 0;
+    
+    InitializeFlashcardView(&app->cardView);
+    
+    EditorView *editor = &app->editorView;
+    
+    editor->firstVisibleRow = 0;
+    editor->isScrollbarDragging = FALSE;
+    editor->scrollbarDragOffset = 0;
+    
+    ClearEditorValidation(editor);
+    
+    BeginNewCardDraft(editor);
+}
+
 static BOOL LoadActiveDeck(
     AppState *app
 )
@@ -1825,6 +1850,8 @@ static BOOL LoadActiveDeck(
     
     app->deck = candidateDeck;
     app->deckLoadStatus = candidateStatus;
+    
+    ResetDeckViewState(app);
     
     if (app->deck.reviewCount > 0)
     {
@@ -2300,11 +2327,11 @@ BOOL HandleEditorCardClick(
     
     if (PtInRect(&layout.newCard, mousePosition))
     {
-        ClearEditorValidation(&app->editorView);
+        ClearEditorValidation(editor);
         
-        BeginNewCardDraft(
-            &app->editorView
-        );
+        BeginNewCardDraft(editor);
+        
+        SetFocus(editor->idEdit);
         
         return TRUE;
     }
