@@ -1721,29 +1721,13 @@ static void DrawEditorSaveBackground(
 }
 
 /* =========================================================
-   Public: initialization
+   Private: deck loading
    ========================================================= */
 
-void InitializeApp(HWND hwnd, AppState *app)
+static void LoadActiveDeck(
+    AppState *app
+)
 {
-    GetClientRect(hwnd, &app->clientRect);
-    
-    app->mode = APP_MODE_REVIEW;
-    
-    app->reviewMode = REVIEW_MODE_ACTIVE;
-    
-    app->diagnosticScrollOffset = 0;
-    
-    app->reviewSessionType = REVIEW_SESSION_SCHEDULED;
-    
-    strcpy(app->deckFilePath, DEFAULT_DECK_FILE_PATH);
-    
-    strcpy(app->progressFilePath, DEFAULT_PROGRESS_FILE_PATH);
-    
-    InitializeFlashcardView(
-        &app->cardView
-    );
-    
     char deckFileText[8192];
     
     app->deckLoadStatus.fileLoaded =
@@ -1832,6 +1816,33 @@ void InitializeApp(HWND hwnd, AppState *app)
             app->reviewMode = REVIEW_MODE_NO_CARDS_DUE;
         }
     }
+}
+
+/* =========================================================
+   Public: initialization
+   ========================================================= */
+
+void InitializeApp(HWND hwnd, AppState *app)
+{
+    GetClientRect(hwnd, &app->clientRect);
+    
+    app->mode = APP_MODE_REVIEW;
+    
+    app->reviewMode = REVIEW_MODE_ACTIVE;
+    
+    app->diagnosticScrollOffset = 0;
+    
+    app->reviewSessionType = REVIEW_SESSION_SCHEDULED;
+    
+    strcpy(app->deckFilePath, DEFAULT_DECK_FILE_PATH);
+    
+    strcpy(app->progressFilePath, DEFAULT_PROGRESS_FILE_PATH);
+    
+    InitializeFlashcardView(
+        &app->cardView
+    );
+    
+    LoadActiveDeck(app);
 }
 
 BOOL InitializeEditorControls(
