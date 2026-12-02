@@ -36,3 +36,9 @@ $(BUILD_DIR)/%.o: src/%.c
 clean:
 	-if exist $(BUILD_DIR) rmdir /s /q $(BUILD_DIR)
 	-if exist $(BIN_DIR) rmdir /s /q $(BIN_DIR)
+
+# Build and run standalone persistence tests
+.PHONY: test
+test:
+	$(CC) -Wall -Wextra -Wpedantic -Isrc tests/read_file_test.c src/deck_io.c -o tests/read_file_test.exe
+	./tests/read_file_test.exe
