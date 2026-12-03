@@ -42,3 +42,8 @@ clean:
 test:
 	$(CC) -Wall -Wextra -Wpedantic -Isrc tests/read_file_test.c src/deck_io.c -o tests/read_file_test.exe
 	./tests/read_file_test.exe
+
+# Remove standalone test artifacts
+.PHONY: test-clean
+test-clean:
+	@if exist tests\*.exe del /Q tests\*.exe
