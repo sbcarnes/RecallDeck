@@ -2,3 +2,4 @@ build/
 bin/
 decks/*_progress.json
 tests/*.exe
+tests/*.tmp
