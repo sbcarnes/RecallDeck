@@ -1113,7 +1113,7 @@ static void DrawCardText(
         cardText,
         -1,
         &measuredRect,
-        DT_CENTER | DT_WORDBREAK | DT_CALCRECT
+        DT_CENTER | DT_WORDBREAK | DT_CALCRECT | DT_NOPREFIX
     );
     
     int textHeight =
@@ -1135,7 +1135,7 @@ static void DrawCardText(
         cardText,
         -1,
         &contentRect,
-        DT_CENTER | DT_WORDBREAK
+        DT_CENTER | DT_WORDBREAK | DT_NOPREFIX
     );
     
     SetBkMode(
