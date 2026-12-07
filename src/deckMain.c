@@ -80,7 +80,8 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             {
                 DrawDecksShell(
                     memDC,
-                    &clientRect
+                    &clientRect,
+                    &app
                 );
             }
             else if (app.mode == APP_MODE_EDITOR)

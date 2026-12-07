@@ -1824,6 +1824,26 @@ static void DrawEditorSaveBackground(
    Private: deck loading
    ========================================================= */
 
+// Assumed the caller supplies a valid, null-terminated string
+static const char *GetFileNameFromPath(
+    const char *path
+)
+{
+    const char *fileName = path;
+    
+    for (const char *cursor = path;
+        *cursor != '\0';
+        cursor++)
+    {
+        if (*cursor == '\\' || *cursor == '/')
+        {
+            fileName = cursor + 1;
+        }
+    }
+    
+    return fileName;
+}
+
 static BOOL BuildProgressFilePath(
     const char *deckFilePath,
     char *progressFilePath,
@@ -3410,7 +3430,8 @@ void DrawModeTabs(
 
 void DrawDecksShell(
     HDC hdc,
-    const RECT *clientRect
+    const RECT *clientRect,
+    const AppState *app
 )
 {
     DecksLayout layout;
@@ -3438,6 +3459,79 @@ void DrawDecksShell(
         &layout.panelHeading,
         DT_LEFT | DT_VCENTER |
         DT_SINGLELINE | DT_NOPREFIX
+    );
+    
+    char textBuffer[MAX_PATH + 32];
+    
+    const UINT textFormat =
+        DT_LEFT | DT_VCENTER |
+        DT_SINGLELINE | DT_NOPREFIX |
+        DT_END_ELLIPSIS;
+    
+    snprintf(
+        textBuffer,
+        sizeof(textBuffer),
+        "Deck name: %s",
+        app->deckLoadStatus.nameLoaded
+            ? app->deckLoadStatus.deckName
+            : "None"
+    );
+    
+    DrawTextA(
+        hdc,
+        textBuffer,
+        -1,
+        &layout.deckName,
+        textFormat
+    );
+    
+    snprintf(
+        textBuffer,
+        sizeof(textBuffer),
+        "Cards: %zu",
+        app->deck.cardCount
+    );
+    
+    DrawTextA(
+        hdc,
+        textBuffer,
+        -1,
+        &layout.cardCount,
+        textFormat
+    );
+    
+    snprintf(
+        textBuffer,
+        sizeof(textBuffer),
+        "Deck file: %s",
+        app->deckLoadStatus.fileLoaded
+            ? GetFileNameFromPath(app->deckFilePath)
+            : "None"
+    );
+    
+    DrawTextA(
+        hdc,
+        textBuffer,
+        -1,
+        &layout.deckFile,
+        textFormat
+    );
+    
+    snprintf(
+        textBuffer,
+        sizeof(textBuffer),
+        "Progress file: %s",
+        app->deckLoadStatus.fileLoaded
+            ? GetFileNameFromPath(app->progressFilePath)
+            : "None"
+    );
+    
+    DrawTextA(
+        hdc,
+        textBuffer,
+        -1,
+        &layout.progressFile,
+        textFormat
     );
     
     DrawModeTab(
