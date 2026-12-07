@@ -287,6 +287,11 @@ void DrawModeTabs(
     AppMode mode
 );
 
+void DrawDecksShell(
+    HDC hdc,
+    const RECT *clientRect
+);
+
 void DrawEditorShell(
     HDC hdc,
     const RECT *clientRect,

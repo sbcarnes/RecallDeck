@@ -78,12 +78,9 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             }
             else if (app.mode == APP_MODE_DECK_SELECT)
             {
-                DrawText(
+                DrawDecksShell(
                     memDC,
-                    "Deck Selection",
-                    -1,
-                    &app.clientRect,
-                    DT_CENTER | DT_VCENTER | DT_SINGLELINE
+                    &clientRect
                 );
             }
             else if (app.mode == APP_MODE_EDITOR)

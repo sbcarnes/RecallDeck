@@ -40,6 +40,17 @@ typedef struct EditorLayout
     RECT feedback;
 } EditorLayout;
 
+typedef struct DecksLayout
+{
+    RECT activeDeckPanel;
+    RECT panelHeading;
+    RECT deckName;
+    RECT cardCount;
+    RECT deckFile;
+    RECT progressFile;
+    RECT openDeckButton;
+} DecksLayout;
+
 /* =========================================================
    Private: initialization helpers
    ========================================================= */
@@ -784,6 +795,91 @@ static void GetModeTabRects(
         deckRect->right + gap + width,
         top + height
     );
+}
+
+static BOOL GetDecksLayoutRects(
+    const RECT *clientRect,
+    DecksLayout *layout
+)
+{
+    const int margin = 20;
+    const int contentTop = 90;
+    const int panelHeight = 160;
+    const int panelPadding = 12;
+    const int rowHeight = 24;
+    const int gap = 20;
+    
+    const int buttonWidth = 160;
+    const int buttonHeight = 34;
+    
+    int contentRight = clientRect->right - margin;
+    
+    if (contentRight - margin < buttonWidth ||
+        clientRect->bottom <
+            contentTop + panelHeight + gap +
+            buttonHeight + margin)
+    {
+        return FALSE;
+    }
+    
+    SetRect(
+        &layout->activeDeckPanel,
+        margin,
+        contentTop,
+        contentRight,
+        contentTop + panelHeight
+    );
+    
+    SetRect(
+        &layout->panelHeading,
+        layout->activeDeckPanel.left + panelPadding,
+        layout->activeDeckPanel.top + panelPadding,
+        layout->activeDeckPanel.right - panelPadding,
+        layout->activeDeckPanel.top + panelPadding +
+            rowHeight
+    );
+    
+    SetRect(
+        &layout->deckName,
+        layout->activeDeckPanel.left + panelPadding,
+        layout->panelHeading.bottom,
+        layout->activeDeckPanel.right - panelPadding,
+        layout->panelHeading.bottom + rowHeight
+    );
+    
+    SetRect(
+        &layout->cardCount,
+        layout->activeDeckPanel.left + panelPadding,
+        layout->deckName.bottom,
+        layout->activeDeckPanel.right - panelPadding,
+        layout->deckName.bottom + rowHeight
+    );
+    
+    SetRect(
+        &layout->deckFile,
+        layout->activeDeckPanel.left + panelPadding,
+        layout->cardCount.bottom,
+        layout->activeDeckPanel.right - panelPadding,
+        layout->cardCount.bottom + rowHeight
+    );
+    
+    SetRect(
+        &layout->progressFile,
+        layout->activeDeckPanel.left + panelPadding,
+        layout->deckFile.bottom,
+        layout->activeDeckPanel.right - panelPadding,
+        layout->deckFile.bottom + rowHeight
+    );
+    
+    SetRect(
+        &layout->openDeckButton,
+        margin,
+        layout->activeDeckPanel.bottom + gap,
+        margin + buttonWidth,
+        layout->activeDeckPanel.bottom + gap + buttonHeight
+    );
+    
+    return TRUE;
 }
 
 static void GetEditorLayoutRects(
@@ -3310,6 +3406,48 @@ void DrawModeTabs(
         "Editor",
         mode == APP_MODE_EDITOR
     );
+}
+
+void DrawDecksShell(
+    HDC hdc,
+    const RECT *clientRect
+)
+{
+    DecksLayout layout;
+    
+    if (!GetDecksLayoutRects(
+            clientRect,
+            &layout))
+    {
+        return;
+    }
+    
+    FrameRect(
+        hdc,
+        &layout.activeDeckPanel,
+        (HBRUSH)GetStockObject(BLACK_BRUSH)
+    );
+    
+    int oldBackgroundMode =
+        SetBkMode(hdc, TRANSPARENT);
+    
+    DrawTextA(
+        hdc,
+        "Currently loaded deck",
+        -1,
+        &layout.panelHeading,
+        DT_LEFT | DT_VCENTER |
+        DT_SINGLELINE | DT_NOPREFIX
+    );
+    
+    DrawModeTab(
+        hdc,
+        &layout.openDeckButton,
+        "Open Deck...",
+        FALSE
+    );
+    
+    SetBkMode(hdc, oldBackgroundMode);
 }
 
 void DrawEditorShell(
