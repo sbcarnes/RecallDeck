@@ -289,6 +289,23 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 break;
             }
             
+            if (app.mode == APP_MODE_DECK_SELECT)
+            {
+                RECT clientRect;
+                GetClientRect(hwnd, &clientRect);
+                
+                if (HandleDecksClick(
+                        hwnd,
+                        &app,
+                        &clientRect,
+                        mousePosition))
+                {
+                    InvalidateRect(hwnd, NULL, FALSE);
+                }
+                
+                break;
+            }
+            
             if (app.mode == APP_MODE_EDITOR)
             {
                 RECT clientRect;

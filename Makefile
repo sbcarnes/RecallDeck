@@ -1,7 +1,7 @@
 CC = gcc
 
 # Libraries to include
-LIBS = -lgdi32
+LIBS = -lgdi32 -lcomdlg32
 
 # Prevent terminal window also opening
 CFLAGS = -Wl,-subsystem,windows -mwindows -Wall -Wextra -Wpedantic
@@ -25,7 +25,7 @@ all: $(BIN)
 # Link object files into the exe
 $(BIN): $(OBJ)
 	@if not exist $(BIN_DIR) mkdir $(BIN_DIR)
-	$(CC) $(OBJ) -o $@ $(CFLAGS)
+	$(CC) $(OBJ) -o $@ $(CFLAGS) $(LIBS)
 
 # Compile .c file into .o files
 $(BUILD_DIR)/%.o: src/%.c

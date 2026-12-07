@@ -209,6 +209,13 @@ BOOL ClearEditorValidation(
     EditorView *editor
 );
 
+BOOL HandleDecksClick(
+    HWND hwnd,
+    AppState *app,
+    const RECT *clientRect,
+    POINT mousePosition
+);
+
 BOOL HandleEditorCardClick(
     AppState *app,
     const RECT *clientRect,

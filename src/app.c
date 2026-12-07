@@ -1,5 +1,6 @@
 #include "app.h"
 #include "deck_io.h"
+#include <commdlg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -2086,6 +2087,60 @@ static BOOL LoadActiveDeck(
     return TRUE;
 }
 
+static void OpenDeckDialog(
+    HWND hwnd,
+    AppState *app
+)
+{
+    char selectedPath[MAX_PATH] = {0};
+    
+    OPENFILENAMEA dialog = {0};
+    
+    dialog.lStructSize = sizeof(dialog);
+    dialog.hwndOwner = hwnd;
+    
+    dialog.lpstrFilter = "JSON deck files (*.json)\0*.json\0";
+    
+    dialog.nFilterIndex = 1;
+    
+    dialog.lpstrFile = selectedPath;
+    dialog.nMaxFile = sizeof(selectedPath);
+    
+    dialog.lpstrInitialDir = "..\\decks";
+    dialog.lpstrTitle = "Open RecallDeck Deck";
+    
+    dialog.Flags =
+        OFN_FILEMUSTEXIST |
+        OFN_PATHMUSTEXIST |
+        OFN_HIDEREADONLY |
+        OFN_NOCHANGEDIR;
+    
+    if (!GetOpenFileNameA(&dialog))
+    {
+        if (CommDlgExtendedError() != 0)
+        {
+            MessageBoxA(
+                hwnd,
+                "Unable to open the file selection dialog.",
+                "Dialog Error",
+                MB_OK | MB_ICONERROR
+            );
+        }
+        
+        return;
+    }
+    
+    if (!LoadActiveDeck(app, selectedPath))
+    {
+        MessageBoxA(
+            hwnd,
+            "Unable to load the selected deck.",
+            "Deck Loading Error",
+            MB_OK | MB_ICONERROR
+        );
+    }
+}
+
 /* =========================================================
    Public: initialization
    ========================================================= */
@@ -2525,6 +2580,32 @@ BOOL ClearEditorValidation(
     editor->validationPulseTicks = 0;
     
     return hadFeedback;
+}
+
+BOOL HandleDecksClick(
+    HWND hwnd,
+    AppState *app,
+    const RECT *clientRect,
+    POINT mousePosition
+)
+{
+    DecksLayout layout;
+    
+    if (!GetDecksLayoutRects(
+            clientRect,
+            &layout))
+    {
+        return FALSE;
+    }
+    
+    if (PtInRect(&layout.openDeckButton, mousePosition))
+    {
+        OpenDeckDialog(hwnd, app);
+        
+        return TRUE;
+    }
+    
+    return FALSE;
 }
 
 BOOL HandleEditorCardClick(
