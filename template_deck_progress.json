@@ -1,0 +1,28 @@
+{
+    "cards": [
+        {
+            "id": "this_is_an_id",
+            "hits": 1,
+            "misses": 0,
+            "streak": 1,
+            "intervalDays": 1,
+            "dueDate": "2026-12-09"
+        },
+        {
+            "id": "smullyan",
+            "hits": 1,
+            "misses": 0,
+            "streak": 1,
+            "intervalDays": 1,
+            "dueDate": "2026-12-09"
+        },
+        {
+            "id": "chkn_bt",
+            "hits": 1,
+            "misses": 0,
+            "streak": 1,
+            "intervalDays": 1,
+            "dueDate": "2026-12-09"
+        }
+    ]
+}

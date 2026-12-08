@@ -1,0 +1,20 @@
+{
+    "name": "Basic Deck Template",
+    "cards": [
+        {
+            "id": "this_is_an_id",
+            "front": "This is the front",
+            "back": "This is the back"
+        },
+        {
+            "id": "smullyan",
+            "front": "The front tells the truth",
+            "back": "The back also tells the truth"
+        },
+        {
+            "id": "chkn_bt",
+            "front": "Guess what",
+            "back": "Actually don't, flashcards are for memorizing"
+        }
+    ]
+}
