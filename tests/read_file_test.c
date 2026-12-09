@@ -26,6 +26,80 @@ static void Expect(
     }
 }
 
+static void TestProgressRoundTrip(void)
+{
+    const char *filePath = "tests/progress_fixture.tmp";
+    
+    Deck original = {0};
+    Deck restored = {0};
+    
+    original.cardCount = 1;
+    restored.cardCount = 1;
+    
+    Flashcard *source = &original.cards[0];
+    Flashcard *destination = &restored.cards[0];
+    
+    strcpy(source->id, "test_card");
+    strcpy(destination->id, "test_card");
+    
+    source->hits = 7;
+    source->misses = 2;
+    source->streak = 3;
+    source->intervalDays = 8;
+    
+    strcpy(source->dueDate, "2030-01-15");
+    
+    int saved = SaveDeckProgress(
+        filePath,
+        &original
+    );
+    
+    Expect(
+        "Save progress fixture",
+        saved == 1
+    );
+    
+    if (!saved)
+    {
+        remove(filePath);
+        return;
+    }
+    
+    int loaded = LoadDeckProgress(
+        filePath,
+        &restored
+    );
+    
+    Expect(
+        "Load saved progress",
+        loaded == 1
+    );
+    
+    Expect(
+        "Restore numerical progress fields",
+        loaded == 1 &&
+        destination->hits == source->hits &&
+        destination->misses == source->misses &&
+        destination->streak == source->streak &&
+        destination->intervalDays ==
+            source->intervalDays
+    );
+    
+    Expect(
+        "Restore saved due data",
+        loaded ==1 &&
+        strcmp(
+            destination->dueDate,
+            source->dueDate
+        ) == 0
+    );
+    
+    Expect(
+        "Remove progress fixture",
+        remove(filePath) == 0
+    );
+}
+
 int main(void)
 {
     const char *filePath = "tests/read_file_fixture.tmp";
@@ -78,6 +152,8 @@ int main(void)
         "Remove test fixture",
         remove(filePath) == 0
     );
+    
+    TestProgressRoundTrip();
     
     printf("\n--- TEST SUMMARY ---\n");
     printf("Passed: %d\n", testsPassed);

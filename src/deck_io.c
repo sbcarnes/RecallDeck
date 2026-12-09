@@ -169,18 +169,50 @@ static int ExtractJsonStringField(
             cursor++;
         }
         
-        // Strings are expected in the fields
-        // being looked for in v0
-        if (cursor >= objectEnd || *cursor != '"')
+        int isRequestedField =
+            (size_t)(keyEnd - keyStart) == fieldNameLength &&
+            strncmp(keyStart, fieldName, fieldNameLength) == 0;
+        
+        if (cursor >= objectEnd)
         {
             return 0;
         }
         
-        cursor++;
+        // Handle non-string field values
+        if (*cursor != '"')
+        {
+            // The requested field must be a string
+            // Other fields may be unsigned integers
+            if (isRequestedField ||
+                !isdigit((unsigned char)*cursor))
+            {
+                return 0;
+            }
+            
+            // Skip the unrelated numerical value
+            while (cursor < objectEnd &&
+                   isdigit((unsigned char)*cursor))
+            {
+                cursor++;
+            }
+            
+            // Skip trailing whitespace
+            while (cursor < objectEnd &&
+                   isspace((unsigned char)*cursor))
+            {
+                cursor++;
+            }
+            
+            // Expect a field separator or object end
+            if (cursor < objectEnd && *cursor != ',')
+            {
+                return 0;
+            }
+            
+            continue;
+        }
         
-        int isRequestedField =
-            (size_t)(keyEnd - keyStart) == fieldNameLength &&
-            strncmp(keyStart, fieldName, fieldNameLength) == 0;
+        cursor++;
         
         size_t charactersWritten = 0;
         escaped = 0;
