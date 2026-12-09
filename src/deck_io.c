@@ -5,6 +5,13 @@
 #include <stdio.h>
 #include <string.h>
 
+#ifdef _WIN32
+#include <windows.h>
+#include <fcntl.h>
+#include <io.h>
+#include <sys/stat.h>
+#endif
+
 /* =========================================================
    Private: JSON parsing helpers
    ========================================================= */
@@ -796,33 +803,22 @@ int ExtractCardFields(
    Public: progress persistence
    ========================================================= */
 
-int SaveDeckProgress(
-    const char *filePath,
+static int WriteDeckProgress(
+    FILE *file,
     const Deck *deck
 )
 {
-    if (filePath == NULL || deck == NULL)
-    {
-        return 0;
-    }
-    
-    FILE *file = fopen(filePath, "w");
-    
-    if (file == NULL)
-    {
-        return 0;
-    }
-    
+    // Existing JSON opening fprintf()
     if (fprintf(
             file,
             "{\n"
             "    \"cards\": [\n"
         ) < 0)
     {
-        fclose(file);
         return 0;
     }
     
+    // Existing card serialization loop
     for (size_t i = 0;
          i < deck->cardCount;
          i++)
@@ -850,23 +846,121 @@ int SaveDeckProgress(
                     : ""
            ) < 0)
         {
-            fclose(file);
             return 0;
         }
     }
     
+    // Existing JSON closing fprintf()
     if (fprintf(
             file,
             "    ]\n"
             "}\n"
         ) < 0)
     {
-        fclose(file);
         return 0;
     }
     
-    if (fclose(file) != 0)
+    return 1;
+}
+
+static FILE *OpenProgressTemporaryFile(
+    const char *path
+)
+{
+#ifdef _WIN32
+    
+    int fd = _open(
+        path,
+        _O_WRONLY |
+        _O_CREAT |
+        _O_EXCL |
+        _O_BINARY,
+        _S_IREAD | _S_IWRITE
+    );
+    
+    if (fd == -1)
     {
+        return NULL;
+    }
+    
+    FILE *file = _fdopen(fd, "wb");
+    
+    if (file == NULL)
+    {
+        _close(fd);
+        remove(path);
+    }
+    
+    return file;
+    
+#else
+    
+    return fopen(path, "wbx");
+
+#endif
+}
+
+int SaveDeckProgress(
+    const char *filePath,
+    const Deck *deck
+)
+{
+    if (filePath == NULL ||
+        filePath[0] == '\0' ||
+        deck == NULL ||
+        deck->cardCount > MAX_CARDS)
+    {
+        return 0;
+    }
+    
+    char temporaryPath[1024];
+    
+    int length = snprintf(
+        temporaryPath,
+        sizeof(temporaryPath),
+        "%s.tmp",
+        filePath
+    );
+    
+    if (length < 0 ||
+        (size_t)length >= sizeof(temporaryPath))
+    {
+        return 0;
+    }
+    
+    FILE *file = OpenProgressTemporaryFile(
+        temporaryPath
+    );
+    
+    if (file == NULL)
+    {
+        return 0;
+    }
+    
+    int written = WriteDeckProgress(file, deck);
+    int closed = fclose(file);
+    
+    if (!written || closed != 0)
+    {
+        remove(temporaryPath);
+        return 0;
+    }
+    
+#ifdef _WIN32
+    
+    if (!MoveFileExA(
+            temporaryPath,
+            filePath,
+            MOVEFILE_REPLACE_EXISTING |
+            MOVEFILE_WRITE_THROUGH))
+
+#else
+    
+    if (rename(temporaryPath, filePath) != 0)
+
+#endif
+    {
+        remove(temporaryPath);
         return 0;
     }
     

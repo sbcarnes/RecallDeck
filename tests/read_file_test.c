@@ -181,6 +181,117 @@ static void TestOrphanedProgress(void)
     );
 }
 
+static void TestTransactionalSave(void)
+{
+    const char *filePath =
+        "tests/transaction_fixture.tmp";
+    
+    const char *temporaryPath =
+        "tests/transaction_fixture.tmp.tmp";
+    
+    Deck original = {0};
+    Deck restored = {0};
+    
+    original.cardCount = 1;
+    restored.cardCount = 1;
+    
+    strcpy(original.cards[0].id, "test_card");
+    strcpy(restored.cards[0].id, "test_card");
+    
+    original.cards[0].hits = 7;
+    
+    int saved = SaveDeckProgress(
+        filePath,
+        &original
+    );
+    
+    Expect(
+        "Create original progress file",
+        saved == 1
+    );
+    
+    if (!saved)
+    {
+        return;
+    }
+    
+    // Simulate an occupied temporary file
+    FILE *blocker = fopen(temporaryPath, "wb");
+    
+    Expect(
+        "Create temporary file blocker",
+        blocker != NULL
+    );
+    
+    if (blocker == NULL)
+    {
+        remove(filePath);
+        return;
+    }
+    
+    fputs("occuped", blocker);
+    fclose(blocker);
+    
+    original.cards[0].hits = 11;
+    
+    Expect(
+        "Reject save when temporary file exists",
+        SaveDeckProgress(filePath, &original) == 0
+    );
+    
+    Expect(
+        "Preserve original progress after failed save",
+        LoadDeckProgress(filePath, &restored) == 1 &&
+        restored.cards[0].hits == 7
+    );
+    
+    char buffer[32];
+    
+    Expect(
+        "Preserve existing temporary file",
+        ReadDeckFile(
+            temporaryPath,
+            buffer,
+            sizeof(buffer)
+        ) == 1 &&
+        strcmp(buffer, "occuped") == 0
+    );
+    
+    Expect(
+        "Remove temporary file blocker",
+        remove(temporaryPath) == 0
+    );
+    
+    Expect(
+        "Replace existing progress successfully",
+        SaveDeckProgress(filePath, &original) == 1
+    );
+    
+    Expect(
+        "Restore updated progress",
+        LoadDeckProgress(filePath, &restored) == 1 &&
+        restored.cards[0].hits == 11
+    );
+    
+    FILE *remaining = fopen(temporaryPath, "rb");
+    
+    Expect(
+        "Temporary file no longer exists",
+        remaining == NULL
+    );
+    
+    if (remaining != NULL)
+    {
+        fclose(remaining);
+        remove(temporaryPath);
+    }
+    
+    Expect(
+        "Remove transactional save fixture",
+        remove(filePath) == 0
+    );
+}
+
 int main(void)
 {
     const char *filePath = "tests/read_file_fixture.tmp";
@@ -236,6 +347,7 @@ int main(void)
     
     TestProgressRoundTrip();
     TestOrphanedProgress();
+    TestTransactionalSave();
     
     printf("\n--- TEST SUMMARY ---\n");
     printf("Passed: %d\n", testsPassed);

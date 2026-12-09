@@ -1,5 +1,6 @@
 build/
 bin/
 decks/*.json
+decks/*.tmp
 tests/*.exe
 tests/*.tmp
