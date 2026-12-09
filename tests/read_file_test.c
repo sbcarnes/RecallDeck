@@ -100,6 +100,87 @@ static void TestProgressRoundTrip(void)
     );
 }
 
+static void TestOrphanedProgress(void)
+{
+    const char *filePath = "tests/orphan_progress_fixture.tmp";
+    
+    Deck original = {0};
+    Deck restored = {0};
+    
+    original.cardCount = 2;
+    restored.cardCount = 2;
+    
+    strcpy(original.cards[0].id, "removed_card");
+    original.cards[0].hits = 99;
+    
+    strcpy(original.cards[1].id, "retained_card");
+    original.cards[1].hits = 7;
+    original.cards[1].misses = 2;
+    original.cards[1].streak = 3;
+    original.cards[1].intervalDays = 8;
+    
+    strcpy(
+        original.cards[1].dueDate,
+        "2030-01-15"
+    );
+    
+    strcpy(restored.cards[0].id, "retained_card");
+    strcpy(restored.cards[1].id, "new_card");
+    
+    int saved = SaveDeckProgress(
+        filePath,
+        &original
+    );
+    
+    Expect(
+        "Save orphaned progress fixture",
+        saved == 1
+    );
+    
+    if (!saved)
+    {
+        remove(filePath);
+        return;
+    }
+    
+    int loaded = LoadDeckProgress(
+        filePath,
+        &restored
+    );
+    
+    Expect(
+        "Load progress containing removed card",
+        loaded == 1
+    );
+    
+    const Flashcard *card = &restored.cards[0];
+    
+    Expect(
+        "Restore retained card progress",
+        card->hits == 7 &&
+        card->misses == 2 &&
+        card->streak == 3 &&
+        card->intervalDays == 8 &&
+        strcmp(card->dueDate, "2030-01-15") == 0
+    );
+    
+    card = &restored.cards[1];
+    
+    Expect(
+        "Leave new card progress untouched",
+        card->hits == 0 &&
+        card->misses == 0 &&
+        card->streak == 0 &&
+        card->intervalDays == 0 &&
+        card->dueDate[0] == '\0'
+    );
+    
+    Expect(
+        "Remove orphaned progress fixture",
+        remove(filePath) == 0
+    );
+}
+
 int main(void)
 {
     const char *filePath = "tests/read_file_fixture.tmp";
@@ -154,6 +235,7 @@ int main(void)
     );
     
     TestProgressRoundTrip();
+    TestOrphanedProgress();
     
     printf("\n--- TEST SUMMARY ---\n");
     printf("Passed: %d\n", testsPassed);

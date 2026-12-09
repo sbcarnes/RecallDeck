@@ -996,8 +996,6 @@ int LoadDeckProgress(
             sizeof(dueDate)
         );
         
-        int matchedCard = 0;
-        
         for (size_t i = 0; i < deck->cardCount; i++)
         {
             Flashcard *card = &deck->cards[i];
@@ -1010,8 +1008,6 @@ int LoadDeckProgress(
                 card->streak = streak;
                 card->intervalDays = intervalDays;
                 
-                matchedCard = 1;
-                
                 snprintf(
                     card->dueDate,
                     sizeof(card->dueDate),
@@ -1023,11 +1019,7 @@ int LoadDeckProgress(
             }
         }
         
-        if (!matchedCard)
-        {
-            return 0;
-        }
-        
+        // Progress for removed cards is ignored
         cursor = entryEnd + 1;
     }
     
