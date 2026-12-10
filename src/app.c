@@ -2087,6 +2087,52 @@ static BOOL LoadActiveDeck(
     return TRUE;
 }
 
+static void WarnAboutInterruptedProgressSave(
+    HWND hwnd,
+    const char *progressFilePath
+)
+{
+    char temporaryPath[1024];
+    
+    if (!BuildProgressTemporaryPath(
+            progressFilePath,
+            temporaryPath,
+            sizeof(temporaryPath)))
+    {
+        return;
+    }
+    
+    DWORD attributes = GetFileAttributes(temporaryPath);
+    
+    if (attributes == INVALID_FILE_ATTRIBUTES)
+    {
+        return;
+    }
+    
+    char message[1536];
+    
+    snprintf(
+        message,
+        sizeof(message),
+        "A temporary progress path already exists:\n\n"
+        "%s\n\n"
+        "A previous save may have been interrupted.\n"
+        "New progress cannot be saved while this "
+        "path exists.\n\n"
+        "Close all instances of RecallDeck and back "
+        "up your progress files before attempting "
+        "recovery.",
+        temporaryPath
+    );
+    
+    MessageBoxA(
+        hwnd,
+        message,
+        "Possible Interrupted Save",
+        MB_OK | MB_ICONWARNING
+    );
+}
+
 static void OpenDeckDialog(
     HWND hwnd,
     AppState *app
@@ -2139,6 +2185,13 @@ static void OpenDeckDialog(
             MB_OK | MB_ICONERROR
         );
     }
+    else
+    {
+        WarnAboutInterruptedProgressSave(
+            hwnd,
+            app->progressFilePath
+        );
+    }
 }
 
 /* =========================================================
@@ -2171,6 +2224,13 @@ void InitializeApp(HWND hwnd, AppState *app)
             "Unable to load the default deck.",
             "Deck Loading Error",
             MB_OK | MB_ICONERROR
+        );
+    }
+    else
+    {
+        WarnAboutInterruptedProgressSave(
+            hwnd,
+            app->progressFilePath
         );
     }
 }

@@ -100,6 +100,58 @@ static void TestProgressRoundTrip(void)
     );
 }
 
+static void TestProgressTemporaryPath(void)
+{
+    char path[32];
+    char exact[7];
+    char small[6];
+    
+    Expect(
+        "Build temporary progress path",
+        BuildProgressTemporaryPath(
+            "deck.json",
+            path,
+            sizeof(path)
+        ) &&
+        strcmp(path, "deck.json.tmp") == 0
+    );
+    
+    Expect(
+        "Temporary path fits exactly",
+        BuildProgressTemporaryPath(
+            "ab",
+            exact,
+            sizeof(exact)
+        ) &&
+        strcmp(exact, "ab.tmp") == 0
+    );
+    
+    Expect(
+        "Reject insufficient temporary path capacity",
+        !BuildProgressTemporaryPath(
+            "ab",
+            path,
+            sizeof(small)
+        )
+    );
+    
+    Expect(
+        "Reject invalid temporary path arguments",
+        !BuildProgressTemporaryPath(
+            NULL, path, sizeof(path)
+        ) &&
+        !BuildProgressTemporaryPath(
+            "", path, sizeof(path)
+        ) &&
+        !BuildProgressTemporaryPath(
+            "ab", NULL, sizeof(path)
+        ) &&
+        !BuildProgressTemporaryPath(
+            "ab", path, 0
+        )
+    );
+}
+
 static void TestOrphanedProgress(void)
 {
     const char *filePath = "tests/orphan_progress_fixture.tmp";
@@ -348,6 +400,7 @@ int main(void)
     TestProgressRoundTrip();
     TestOrphanedProgress();
     TestTransactionalSave();
+    TestProgressTemporaryPath();
     
     printf("\n--- TEST SUMMARY ---\n");
     printf("Passed: %d\n", testsPassed);

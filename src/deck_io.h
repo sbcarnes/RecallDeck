@@ -40,6 +40,12 @@ int ExtractCardFields(
    Progress persistence
    ========================================================= */
 
+int BuildProgressTemporaryPath(
+    const char *filePath,
+    char *temporaryPath,
+    size_t temporaryPathSize
+);
+
 int SaveDeckProgress(
     const char *filePath,
     const Deck *deck

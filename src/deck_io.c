@@ -900,6 +900,29 @@ static FILE *OpenProgressTemporaryFile(
 #endif
 }
 
+int BuildProgressTemporaryPath(
+    const char *filePath,
+    char *temporaryPath,
+    size_t temporaryPathSize
+)
+{
+    if (filePath == NULL || filePath[0] == '\0' ||
+        temporaryPath == NULL || temporaryPathSize == 0)
+    {
+        return 0;
+    }
+    
+    int length = snprintf(
+        temporaryPath,
+        temporaryPathSize,
+        "%s.tmp",
+        filePath
+    );
+    
+    return length >= 0 &&
+        (size_t)length < temporaryPathSize;
+}
+
 int SaveDeckProgress(
     const char *filePath,
     const Deck *deck
@@ -915,15 +938,10 @@ int SaveDeckProgress(
     
     char temporaryPath[1024];
     
-    int length = snprintf(
-        temporaryPath,
-        sizeof(temporaryPath),
-        "%s.tmp",
-        filePath
-    );
-    
-    if (length < 0 ||
-        (size_t)length >= sizeof(temporaryPath))
+    if (!BuildProgressTemporaryPath(
+            filePath,
+            temporaryPath,
+            sizeof(temporaryPath)))
     {
         return 0;
     }
