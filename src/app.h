@@ -158,7 +158,7 @@ void QueueRetryCard(
     size_t cardIndex
 );
 
-void RecordReviewResult(
+BOOL RecordReviewResult(
     AppState *app,
     CardReviewResult result
 );

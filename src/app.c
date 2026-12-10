@@ -2281,27 +2281,35 @@ void QueueRetryCard(
     deck->retryCount++;
 }
 
-void RecordReviewResult(
+BOOL RecordReviewResult(
     AppState *app,
     CardReviewResult result
 )
 {
-    if (app == NULL || result == CARD_REVIEW_NONE)
+    if (app == NULL ||
+        (result != CARD_REVIEW_MISSED &&
+         result != CARD_REVIEW_GOT_IT))
     {
-        return;
+        return FALSE;
     }
     
-    if (app->reviewSessionType != REVIEW_SESSION_SCHEDULED)
+    // Voluntary progress doesn't count toward progress
+    if (app->reviewSessionType !=
+        REVIEW_SESSION_SCHEDULED)
     {
-        return;
+        return TRUE;
+    }
+    
+    if (app->deck.currentIndex >=
+        app->deck.cardCount)
+    {
+        return FALSE;
     }
     
     Flashcard *card = GetCurrentCard(&app->deck);
     
-    if (card == NULL)
-    {
-        return;
-    }
+    Flashcard originalCard = *card;
+    
     if (result == CARD_REVIEW_MISSED)
     {
         card->misses++;
@@ -2312,7 +2320,15 @@ void RecordReviewResult(
     }
     
     UpdateCardSchedule(card, result);
-    SaveCurrentProgress(app);
+    
+    if (!SaveCurrentProgress(app))
+    {
+        *card = originalCard;
+        
+        return FALSE;
+    }
+    
+    return TRUE;
 }
 
 int SaveCurrentProgress(
@@ -2472,8 +2488,27 @@ BOOL HandleSessionCompleteClick(
             return TRUE;
         }
 
-        ResetDeckProgress(&app->deck);
-        SaveCurrentProgress(app);
+        Deck candidateDeck = app->deck;
+        
+        ResetDeckProgress(&candidateDeck);
+        
+        if (!SaveDeckProgress(
+                app->progressFilePath,
+                &candidateDeck))
+        {
+            MessageBoxA(
+                NULL,
+                "Unable to reset saved progress.\n"
+                "Your previous progress has been preserved.",
+                "Progress Saving Error",
+                MB_OK | MB_ICONERROR
+            );
+            
+            return TRUE;
+        }
+        
+        app->deck = candidateDeck;
+        
         RestartReviewSession(app);
 
         return TRUE;

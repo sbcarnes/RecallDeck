@@ -397,7 +397,23 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                     
                     if (reviewResult != CARD_REVIEW_NONE)
                     {
-                        RecordReviewResult(&app, reviewResult);
+                        if (!RecordReviewResult(&app, reviewResult))
+                        {
+                            view->pressTarget = CARD_PRESS_NONE;
+                            view->wasDragged = FALSE;
+                            
+                            InvalidateRect(hwnd, NULL, FALSE);
+                            
+                            MessageBoxA(
+                                hwnd,
+                                "Unable to save review progress.\n"
+                                "Your previous progress has been preserved.",
+                                "Progress Saving Error",
+                                MB_OK | MB_ICONERROR
+                            );
+                            
+                            break;
+                        }
                         
                         if (reviewResult == CARD_REVIEW_MISSED)
                         {
