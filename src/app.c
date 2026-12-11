@@ -9,6 +9,7 @@
 
 static BOOL SetCardDueDate(Flashcard *card, unsigned int intervalDays);
 
+static const char DEFAULT_DECK_DIRECTORY[] = "../decks";
 static const char DEFAULT_DECK_FILE_PATH[] = "../decks/java_test.json";
 
 static const int DIAGNOSTIC_PANEL_WIDTH = 300;
@@ -1953,6 +1954,122 @@ static BOOL BuildProgressFilePath(
     return TRUE;
 }
 
+static void RefreshDeckLibrary(
+    DeckLibrary *library
+)
+{
+    library->deckCount = 0;
+    library->scanSucceeded = FALSE;
+    library->incomplete = FALSE;
+    
+    char directory[MAX_PATH];
+    
+    DWORD directoryLength = GetFullPathNameA(
+        DEFAULT_DECK_DIRECTORY,
+        sizeof(directory),
+        directory,
+        NULL
+    );
+    
+    if (directoryLength == 0 ||
+        directoryLength >= sizeof(directory))
+    {
+        return;
+    }
+    
+    char searchPattern[MAX_PATH];
+    
+    int length = snprintf(
+        searchPattern,
+        sizeof(searchPattern),
+        "%s\\*.json",
+        directory
+    );
+    
+    if (length < 0 ||
+        (size_t)length >= sizeof(searchPattern))
+    {
+        return;
+    }
+    
+    WIN32_FIND_DATAA fileData;
+    
+    HANDLE searchHandle = FindFirstFileA(
+        searchPattern,
+        &fileData
+    );
+    
+    if (searchHandle == INVALID_HANDLE_VALUE)
+    {
+        library->scanSucceeded =
+            GetLastError() == ERROR_FILE_NOT_FOUND;
+        
+        return;
+    }
+    
+    do
+    {
+        if (fileData.dwFileAttributes &
+            FILE_ATTRIBUTE_DIRECTORY)
+        {
+            continue;
+        }
+        
+        char candidatePath[MAX_PATH];
+        
+        length = snprintf(
+            candidatePath,
+            sizeof(candidatePath),
+            "%s\\%s",
+            directory,
+            fileData.cFileName
+        );
+        
+        if (length < 0 ||
+            (size_t)length >= sizeof(candidatePath))
+        {
+            library->incomplete = TRUE;
+            continue;
+        }
+        
+        char progressPath[MAX_PATH];
+        
+        if (!BuildProgressFilePath(
+                candidatePath,
+                progressPath,
+                sizeof(progressPath)))
+        {
+            continue;
+        }
+        
+        if (library->deckCount >= MAX_LIBRARY_DECKS)
+        {
+            library->incomplete = TRUE;
+            continue;
+        }
+        
+        strcpy(
+            library->filePaths[library->deckCount],
+            candidatePath
+        );
+        
+        library->deckCount++;
+        
+    } while (FindNextFileA(searchHandle, &fileData));
+    
+    DWORD searchError = GetLastError();
+    
+    FindClose(searchHandle);
+    
+    if (searchError != ERROR_NO_MORE_FILES)
+    {
+        library->deckCount = 0;
+        return;
+    }
+    
+    library->scanSucceeded = TRUE;
+}
+
 static void ResetDeckViewState(
     AppState *app
 )
@@ -2910,6 +3027,7 @@ BOOL HandleModeTabClick(
             mousePosition))
     {
         app->mode = APP_MODE_DECK_SELECT;
+        RefreshDeckLibrary(&app->deckLibrary);
         return TRUE;
     }
     
@@ -3691,9 +3809,24 @@ void DrawDecksShell(
         DT_SINGLELINE | DT_NOPREFIX
     );
     
+    char libraryStatusText[64];
+    
+    const DeckLibrary *library = &app->deckLibrary;
+    
+    snprintf(
+        libraryStatusText,
+        sizeof(libraryStatusText),
+        !library->scanSucceeded
+            ? "Library unavailable"
+            : library->incomplete
+                ? "%zu decks (partial)"
+                : "%zu decks available",
+        library->deckCount
+    );
+    
     DrawTextA(
         hdc,
-        "Library not populated",
+        libraryStatusText,
         -1,
         &layout.libraryStatus,
         DT_LEFT | DT_VCENTER |

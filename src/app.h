@@ -5,6 +5,7 @@
 #include "deck.h"
 
 #define EDITOR_VALIDATION_TIMER_ID 1
+#define MAX_LIBRARY_DECKS 128
 
 /* =========================================================
    Types
@@ -97,6 +98,16 @@ typedef struct EditorView
     int validationPulseTicks;
 } EditorView;
 
+typedef struct DeckLibrary
+{
+    char filePaths[MAX_LIBRARY_DECKS][MAX_PATH];
+    
+    size_t deckCount;
+    
+    BOOL scanSucceeded;
+    BOOL incomplete;
+} DeckLibrary;
+
 typedef struct DeckLoadStatus
 {
     BOOL fileLoaded;
@@ -120,6 +131,8 @@ typedef struct AppState
     
     FlashcardView cardView;
     EditorView editorView;
+    
+    DeckLibrary deckLibrary;
     
     AppMode mode;
     
