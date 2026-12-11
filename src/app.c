@@ -50,6 +50,11 @@ typedef struct DecksLayout
     RECT deckFile;
     RECT progressFile;
     RECT openDeckButton;
+    
+    RECT libraryHeading;
+    RECT deckList;
+    RECT libraryStatus;
+    RECT loadDeckButton;
 } DecksLayout;
 
 /* =========================================================
@@ -813,11 +818,20 @@ static BOOL GetDecksLayoutRects(
     const int buttonWidth = 160;
     const int buttonHeight = 34;
     
-    int contentRight = clientRect->right - margin;
+    const int libraryWidth = 240;
+    const int headingHeight = 24;
+    const int statusHeight = 24;
+    const int statusGap = 10;
     
-    if (contentRight - margin < buttonWidth ||
+    int contentRight = clientRect->right - margin;
+    int libraryRight = margin + libraryWidth;
+    int detailLeft = libraryRight + gap;
+    int panelTop = contentTop + headingHeight;
+    
+    if (contentRight - detailLeft <
+            buttonWidth * 2 + gap ||
         clientRect->bottom <
-            contentTop + panelHeight + gap +
+            panelTop + panelHeight + gap +
             buttonHeight + margin)
     {
         return FALSE;
@@ -825,10 +839,10 @@ static BOOL GetDecksLayoutRects(
     
     SetRect(
         &layout->activeDeckPanel,
-        margin,
-        contentTop,
+        detailLeft,
+        panelTop,
         contentRight,
-        contentTop + panelHeight
+        panelTop + panelHeight
     );
     
     SetRect(
@@ -872,12 +886,46 @@ static BOOL GetDecksLayoutRects(
         layout->deckFile.bottom + rowHeight
     );
     
+    
+    
+    SetRect(
+        &layout->libraryHeading,
+        margin,
+        contentTop,
+        libraryRight,
+        panelTop
+    );
+    
+    SetRect(
+        &layout->deckList,
+        margin,
+        panelTop,
+        libraryRight,
+        clientRect->bottom - (margin + statusHeight + statusGap)
+    );
+    
+    SetRect(
+        &layout->libraryStatus,
+        margin,
+        layout->deckList.bottom + statusGap,
+        libraryRight,
+        clientRect->bottom - margin
+    );
+    
+    SetRect(
+        &layout->loadDeckButton,
+        detailLeft,
+        layout->activeDeckPanel.bottom + gap,
+        detailLeft + buttonWidth,
+        layout->activeDeckPanel.bottom + gap + buttonHeight
+    );
+    
     SetRect(
         &layout->openDeckButton,
-        margin,
-        layout->activeDeckPanel.bottom + gap,
-        margin + buttonWidth,
-        layout->activeDeckPanel.bottom + gap + buttonHeight
+        layout->loadDeckButton.right + gap,
+        layout->loadDeckButton.top,
+        layout->loadDeckButton.right + gap + buttonWidth,
+        layout->loadDeckButton.bottom
     );
     
     return TRUE;
@@ -3621,12 +3669,36 @@ void DrawDecksShell(
     
     FrameRect(
         hdc,
+        &layout.deckList,
+        (HBRUSH)GetStockObject(BLACK_BRUSH)
+    );
+    
+    FrameRect(
+        hdc,
         &layout.activeDeckPanel,
         (HBRUSH)GetStockObject(BLACK_BRUSH)
     );
     
     int oldBackgroundMode =
         SetBkMode(hdc, TRANSPARENT);
+    
+    DrawTextA(
+        hdc,
+        "Deck library",
+        -1,
+        &layout.libraryHeading,
+        DT_LEFT | DT_VCENTER |
+        DT_SINGLELINE | DT_NOPREFIX
+    );
+    
+    DrawTextA(
+        hdc,
+        "Library not populated",
+        -1,
+        &layout.libraryStatus,
+        DT_LEFT | DT_VCENTER |
+        DT_SINGLELINE | DT_NOPREFIX
+    );
     
     DrawTextA(
         hdc,
