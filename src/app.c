@@ -8,6 +8,7 @@
 #include <time.h>
 
 static BOOL SetCardDueDate(Flashcard *card, unsigned int intervalDays);
+static const char *GetFileNameFromPath(const char *path);
 
 static const char DEFAULT_DECK_DIRECTORY[] = "../decks";
 static const char DEFAULT_DECK_FILE_PATH[] = "../decks/java_test.json";
@@ -22,10 +23,10 @@ static const int DIAGNOSTIC_VISIBLE_CARD_ROWS = 4;
 
 static const int DIAGNOSTIC_SCROLL_STEP = 20;
 
-static const int EDITOR_LIST_PADDING = 4;
-static const int EDITOR_ROW_HEIGHT = 28;
-static const int EDITOR_ROW_GAP = 4;
-static const int EDITOR_SCROLLBAR_WIDTH = 16;
+static const int LIST_PADDING = 4;
+static const int LIST_ROW_HEIGHT = 28;
+static const int LIST_ROW_GAP = 4;
+static const int LIST_SCROLLBAR_WIDTH = 16;
 
 static const int EDITOR_VALIDATION_PULSE_TICKS = 20;
 static const int EDITOR_VALIDATION_TIMER_INTERVAL = 40;
@@ -1015,28 +1016,28 @@ static void GetEditorLayoutRects(
     );
 }
 
-static BOOL GetEditorCardRowRect(
+static BOOL GetListRowRect(
     const RECT *listRect,
     size_t rowIndex,
     RECT *rowRect
 )
 {
-    int rowTop = listRect->top + EDITOR_LIST_PADDING +
+    int rowTop = listRect->top + LIST_PADDING +
                  (int)rowIndex * 
-                 (EDITOR_ROW_HEIGHT + EDITOR_ROW_GAP);
+                 (LIST_ROW_HEIGHT + LIST_ROW_GAP);
     
     SetRect(
         rowRect,
-        listRect->left + EDITOR_LIST_PADDING,
+        listRect->left + LIST_PADDING,
         rowTop,
         listRect->right - 
-            EDITOR_LIST_PADDING -
-            EDITOR_SCROLLBAR_WIDTH,
-        rowTop + EDITOR_ROW_HEIGHT
+            LIST_PADDING -
+            LIST_SCROLLBAR_WIDTH,
+        rowTop + LIST_ROW_HEIGHT
     );
     
     return
-        rowRect->bottom <= listRect->bottom - EDITOR_LIST_PADDING &&
+        rowRect->bottom <= listRect->bottom - LIST_PADDING &&
         rowRect->right > rowRect->left;
 }
 
@@ -1065,16 +1066,16 @@ static int GetEditorVisibleRowCount(
     int availableHeight =
         listRect->bottom -
         listRect->top -
-        EDITOR_LIST_PADDING * 2;
+        LIST_PADDING * 2;
     
-    if (availableHeight < EDITOR_ROW_HEIGHT)
+    if (availableHeight < LIST_ROW_HEIGHT)
     {
         return 0;
     }
     
     return
-        (availableHeight + EDITOR_ROW_GAP) /
-        (EDITOR_ROW_HEIGHT + EDITOR_ROW_GAP);
+        (availableHeight + LIST_ROW_GAP) /
+        (LIST_ROW_HEIGHT + LIST_ROW_GAP);
 }
 
 static int GetEditorMaxScrollRow(
@@ -1110,10 +1111,10 @@ static BOOL GetEditorScrollbarRects(
     
     SetRect(
         trackRect,
-        listRect->right - EDITOR_SCROLLBAR_WIDTH,
-        listRect->top + EDITOR_LIST_PADDING,
-        listRect->right - EDITOR_LIST_PADDING,
-        listRect->bottom - EDITOR_LIST_PADDING
+        listRect->right - LIST_SCROLLBAR_WIDTH,
+        listRect->top + LIST_PADDING,
+        listRect->right - LIST_PADDING,
+        listRect->bottom - LIST_PADDING
     );
     
     int trackHeight = trackRect->bottom - trackRect->top;
@@ -1702,6 +1703,64 @@ static void DrawModeTab(
     );
 }
 
+static void DrawDeckLibraryList(
+    HDC hdc,
+    const RECT *listRect,
+    const DeckLibrary *library
+)
+{
+    if (!library->scanSucceeded)
+    {
+        return;
+    }
+    
+    int oldBackgroundMode = SetBkMode(hdc, TRANSPARENT);
+    
+    for (size_t i = 0; i < library->deckCount; i++)
+    {
+        RECT rowRect;
+        
+        if (!GetListRowRect(
+                listRect,
+                i,
+                &rowRect))
+        {
+            break;
+        }
+        
+        // Draw the row background
+        FillRect(
+            hdc,
+            &rowRect,
+            GetSysColorBrush(COLOR_WINDOW)
+        );
+        
+        // Draw the row border
+        FrameRect(
+            hdc,
+            &rowRect,
+            GetSysColorBrush(COLOR_WINDOWFRAME)
+        );
+        
+        // Establish an inset text rectangle
+        RECT textRect = rowRect;
+        InflateRect(&textRect, -6, 0);
+        
+        // Draw the filename
+        DrawTextA(
+            hdc,
+            GetFileNameFromPath(library->filePaths[i]),
+            -1,
+            &textRect,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE |
+            DT_END_ELLIPSIS | DT_NOPREFIX
+        );
+        
+    }
+    
+    SetBkMode(hdc, oldBackgroundMode);
+}
+
 static void DrawEditorCardList(
     HDC hdc,
     const RECT *listRect,
@@ -1723,7 +1782,7 @@ static void DrawEditorCardList(
         
         size_t rowIndex = i - (size_t)editor->firstVisibleRow;
         
-        if (!GetEditorCardRowRect(
+        if (!GetListRowRect(
                 listRect,
                 rowIndex,
                 &rowRect))
@@ -1954,6 +2013,20 @@ static BOOL BuildProgressFilePath(
     return TRUE;
 }
 
+static int CompareDeckPaths(
+    const void *left,
+    const void *right
+)
+{
+    const char *leftPath = left;
+    const char *rightPath = right;
+    
+    return _stricmp(
+        GetFileNameFromPath(leftPath),
+        GetFileNameFromPath(rightPath)
+    );
+}
+
 static void RefreshDeckLibrary(
     DeckLibrary *library
 )
@@ -2066,6 +2139,13 @@ static void RefreshDeckLibrary(
         library->deckCount = 0;
         return;
     }
+    
+    qsort(
+        library->filePaths,
+        library->deckCount,
+        sizeof(library->filePaths[0]),
+        CompareDeckPaths
+    );
     
     library->scanSucceeded = TRUE;
 }
@@ -2947,7 +3027,7 @@ BOOL HandleEditorCardClick(
         
         size_t rowIndex = i - (size_t)editor->firstVisibleRow;
         
-        if (!GetEditorCardRowRect(
+        if (!GetListRowRect(
                 &layout.cardList,
                 rowIndex,
                 &rowRect))
@@ -3789,6 +3869,12 @@ void DrawDecksShell(
         hdc,
         &layout.deckList,
         (HBRUSH)GetStockObject(BLACK_BRUSH)
+    );
+    
+    DrawDeckLibraryList(
+        hdc,
+        &layout.deckList,
+        &app->deckLibrary
     );
     
     FrameRect(
