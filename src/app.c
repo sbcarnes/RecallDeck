@@ -1110,17 +1110,17 @@ static int ClampListScrollRow(
     return row;
 }
 
-static BOOL GetEditorScrollbarRects(
+static BOOL GetListScrollbarRects(
     const RECT *listRect,
-    const Deck *deck,
-    const EditorView *editor,
+    size_t itemCount,
+    int firstVisibleRow,
     RECT *trackRect,
     RECT *thumbRect
 )
 {
     int visibleCount = GetListVisibleRowCount(listRect);
     
-    int maxScrollRow = GetListMaxScrollRow(listRect, deck->cardCount);
+    int maxScrollRow = GetListMaxScrollRow(listRect, itemCount);
     
     if (visibleCount == 0 || maxScrollRow == 0)
     {
@@ -1137,7 +1137,7 @@ static BOOL GetEditorScrollbarRects(
     
     int trackHeight = trackRect->bottom - trackRect->top;
     
-    int thumbHeight = trackHeight * visibleCount / (int)deck->cardCount;
+    int thumbHeight = trackHeight * visibleCount / (int)itemCount;
     
     if (thumbHeight < 12)
     {
@@ -1146,7 +1146,9 @@ static BOOL GetEditorScrollbarRects(
     
     int availableTravel = trackHeight - thumbHeight;
     
-    int thumbOffset = availableTravel * editor->firstVisibleRow / maxScrollRow;
+    int thumbOffset = availableTravel *
+        ClampListScrollRow(firstVisibleRow, maxScrollRow) /
+        maxScrollRow;
     
     SetRect(
         thumbRect,
@@ -1155,6 +1157,60 @@ static BOOL GetEditorScrollbarRects(
         trackRect->right,
         trackRect->top + thumbOffset + thumbHeight
     );
+    
+    return TRUE;
+}
+
+static BOOL UpdateListScrollbarDrag(
+    const RECT *listRect,
+    size_t itemCount,
+    int mouseY,
+    int dragOffset,
+    int *firstVisibleRow
+)
+{
+    RECT trackRect;
+    RECT thumbRect;
+    
+    if (!GetListScrollbarRects(
+            listRect,
+            itemCount,
+            *firstVisibleRow,
+            &trackRect,
+            &thumbRect))
+    {
+        return FALSE;
+    }
+    
+    int availableTravel =
+        (trackRect.bottom - trackRect.top) -
+        (thumbRect.bottom - thumbRect.top);
+    
+    int maxScrollRow =
+        GetListMaxScrollRow(listRect, itemCount);
+    
+    if (availableTravel <= 0 || maxScrollRow <= 0)
+    {
+        return FALSE;
+    }
+    
+    int desiredOffset =
+        ClampListScrollRow(
+            mouseY - dragOffset - trackRect.top,
+            availableTravel
+        );
+    
+    int newRow =
+        (desiredOffset * maxScrollRow +
+         availableTravel / 2) /
+        availableTravel;
+    
+    if (newRow == *firstVisibleRow)
+    {
+        return FALSE;
+    }
+    
+    *firstVisibleRow = newRow;
     
     return TRUE;
 }
@@ -1883,20 +1939,20 @@ static void DrawEditorCardList(
     SetBkMode(hdc, oldBackgroundMode);
 }
 
-static void DrawEditorScrollbar(
+static void DrawListScrollbar(
     HDC hdc,
     const RECT *listRect,
-    const Deck *deck,
-    const EditorView *editor
+    size_t itemCount,
+    int firstVisibleRow
 )
 {
     RECT trackRect;
     RECT thumbRect;
     
-    if (!GetEditorScrollbarRects(
+    if (!GetListScrollbarRects(
             listRect,
-            deck,
-            editor,
+            itemCount,
+            firstVisibleRow,
             &trackRect,
             &thumbRect))
     {
@@ -2082,6 +2138,9 @@ static void RefreshDeckLibrary(
     library->hasSelection = FALSE;
     library->selectedDeckIndex = 0;
     library->firstVisibleRow = 0;
+    
+    library->isScrollbarDragging = FALSE;
+    library->scrollbarDragOffset = 0;
     
     char directory[MAX_PATH];
     
@@ -3432,6 +3491,83 @@ BOOL HandleEditorScroll(
     return editor->firstVisibleRow != previousRow;
 }
 
+BOOL BeginDecksScrollbarDrag(
+    AppState *app,
+    const RECT *clientRect,
+    POINT mousePosition
+)
+{
+    DeckLibrary *library = &app->deckLibrary;
+    
+    RECT trackRect;
+    RECT thumbRect;
+    
+    DecksLayout layout;
+    
+    if(!GetDecksLayoutRects(
+        clientRect,
+        &layout))
+    {
+        return FALSE;
+    }
+    
+    if (!library->scanSucceeded)
+    {
+        return FALSE;
+    }
+    
+    if (!GetListScrollbarRects(
+            &layout.deckList,
+            library->deckCount,
+            library->firstVisibleRow,
+            &trackRect,
+            &thumbRect))
+    {
+        return FALSE;
+    }
+    
+    if (!PtInRect (&thumbRect, mousePosition))
+    {
+        return FALSE;
+    }
+    
+    library->isScrollbarDragging = TRUE;
+    
+    library->scrollbarDragOffset = mousePosition.y - thumbRect.top;
+    
+    return TRUE;
+}
+
+BOOL UpdateDecksScrollbarDrag(
+    AppState *app,
+    const RECT *clientRect,
+    POINT mousePosition
+)
+{
+    DeckLibrary *library = &app->deckLibrary;
+    
+    if (!library->isScrollbarDragging ||
+        !library->scanSucceeded)
+    {
+        return FALSE;
+    }
+    
+    DecksLayout layout;
+    
+    if (!GetDecksLayoutRects(clientRect, &layout))
+    {
+        return FALSE;
+    }
+    
+    return UpdateListScrollbarDrag(
+        &layout.deckList,
+        library->deckCount,
+        mousePosition.y,
+        library->scrollbarDragOffset,
+        &library->firstVisibleRow
+    );
+}
+
 BOOL BeginEditorScrollbarDrag(
     AppState *app,
     const RECT *clientRect,
@@ -3450,10 +3586,10 @@ BOOL BeginEditorScrollbarDrag(
         &layout
     );
     
-    if (!GetEditorScrollbarRects(
+    if (!GetListScrollbarRects(
             &layout.cardList,
-            &app->deck,
-            editor,
+            app->deck.cardCount,
+            editor->firstVisibleRow,
             &trackRect,
             &thumbRect))
     {
@@ -3492,56 +3628,13 @@ BOOL UpdateEditorScrollbarDrag(
         return FALSE;
     }
     
-    RECT trackRect;
-    RECT thumbRect;
-    
-    if (!GetEditorScrollbarRects(
-            &layout.cardList,
-            &app->deck,
-            editor,
-            &trackRect,
-            &thumbRect))
-    {
-        return FALSE;
-    }
-    
-    int trackHeight = trackRect.bottom - trackRect.top;
-    
-    int thumbHeight = thumbRect.bottom - thumbRect.top;
-    
-    int availableTravel = trackHeight - thumbHeight;
-    
-    int maxScrollRow =
-        GetListMaxScrollRow(
-            &layout.cardList,
-            app->deck.cardCount
-        );
-    
-    if (availableTravel <= 0 || maxScrollRow <= 0)
-    {
-        return FALSE;
-    }
-    
-    int desiredOffset = mousePosition.y - editor->scrollbarDragOffset - trackRect.top;
-    
-    if (desiredOffset < 0)
-    {
-        desiredOffset = 0;
-    }
-    
-    if (desiredOffset > availableTravel)
-    {
-        desiredOffset = availableTravel;
-    }
-    
-    int previousRow = editor->firstVisibleRow;
-    
-    editor->firstVisibleRow =
-        (desiredOffset * maxScrollRow +
-         availableTravel / 2) /
-        availableTravel;
-    
-    return editor->firstVisibleRow != previousRow;
+    return UpdateListScrollbarDrag(
+        &layout.cardList,
+        app->deck.cardCount,
+        mousePosition.y,
+        editor->scrollbarDragOffset,
+        &editor->firstVisibleRow
+    );
 }
 
 /* =========================================================
@@ -4054,6 +4147,13 @@ void DrawDecksShell(
         &app->deckLibrary
     );
     
+    DrawListScrollbar(
+        hdc,
+        &layout.deckList,
+        app->deckLibrary.deckCount,
+        app->deckLibrary.firstVisibleRow
+    );
+    
     FrameRect(
         hdc,
         &layout.activeDeckPanel,
@@ -4225,11 +4325,11 @@ void DrawEditorShell(
         editor
     );
     
-    DrawEditorScrollbar(
+    DrawListScrollbar(
         hdc,
         &layout.cardList,
-        deck,
-        editor
+        deck->cardCount,
+        editor->firstVisibleRow
     );
     
     RECT idLabelRect =

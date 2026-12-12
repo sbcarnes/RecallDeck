@@ -108,6 +108,9 @@ typedef struct DeckLibrary
     size_t selectedDeckIndex;
     int firstVisibleRow;
     
+    BOOL isScrollbarDragging;
+    int scrollbarDragOffset;
+    
     BOOL scanSucceeded;
     BOOL incomplete;
 } DeckLibrary;
@@ -266,6 +269,18 @@ BOOL HandleEditorScroll(
     const RECT *clientRect,
     POINT mousePosition,
     int wheelDelta
+);
+
+BOOL BeginDecksScrollbarDrag(
+    AppState *app,
+    const RECT *clientRect,
+    POINT mousePosition
+);
+
+BOOL UpdateDecksScrollbarDrag(
+    AppState *app,
+    const RECT *clientRect,
+    POINT mousePosition
 );
 
 BOOL BeginEditorScrollbarDrag(

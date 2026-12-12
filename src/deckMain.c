@@ -121,6 +121,22 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 GET_Y_LPARAM(lParam)
             };
             
+            if (app.mode == APP_MODE_DECK_SELECT)
+            {
+                RECT clientRect;
+                GetClientRect(hwnd, &clientRect);
+                
+                if (UpdateDecksScrollbarDrag(
+                        &app,
+                        &clientRect,
+                        mousePosition))
+                {
+                    InvalidateRect(hwnd, NULL, FALSE);
+                }
+                
+                break;
+            }
+            
             if (app.mode == APP_MODE_EDITOR)
             {
                 RECT clientRect;
@@ -209,6 +225,22 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
               GET_Y_LPARAM(lParam)
             };
             
+            if (app.mode == APP_MODE_DECK_SELECT)
+            {
+                RECT clientRect;
+                GetClientRect(hwnd, &clientRect);
+                
+                if (BeginDecksScrollbarDrag(
+                        &app,
+                        &clientRect,
+                        mousePosition))
+                {
+                    SetCapture(hwnd);
+                }
+                
+                break;
+            }
+            
             if (app.mode == APP_MODE_EDITOR)
             {
                 RECT clientRect;
@@ -263,6 +295,16 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 GET_X_LPARAM(lParam),
                 GET_Y_LPARAM(lParam)
             };
+            
+            if (app.deckLibrary.isScrollbarDragging)
+            {
+                app.deckLibrary.isScrollbarDragging = FALSE;
+                app.deckLibrary.scrollbarDragOffset = 0;
+                
+                ReleaseCapture();
+                
+                break;
+            }
             
             if (app.editorView.isScrollbarDragging)
             {
@@ -528,6 +570,9 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         break;
         case WM_CAPTURECHANGED:
         {
+            app.deckLibrary.isScrollbarDragging = FALSE;
+            app.deckLibrary.scrollbarDragOffset = 0;
+            
             app.editorView.isScrollbarDragging = FALSE;
             app.editorView.scrollbarDragOffset = 0;
         }
