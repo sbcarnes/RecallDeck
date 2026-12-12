@@ -1728,11 +1728,20 @@ static void DrawDeckLibraryList(
             break;
         }
         
+        BOOL isSelected =
+            library->hasSelection &&
+            library->selectedDeckIndex == i;
+        
+        
         // Draw the row background
         FillRect(
             hdc,
             &rowRect,
-            GetSysColorBrush(COLOR_WINDOW)
+            GetSysColorBrush(
+                isSelected
+                    ? COLOR_HIGHLIGHT
+                    : COLOR_WINDOW
+            )
         );
         
         // Draw the row border
@@ -1741,6 +1750,17 @@ static void DrawDeckLibraryList(
             &rowRect,
             GetSysColorBrush(COLOR_WINDOWFRAME)
         );
+        
+        COLORREF oldTextColor =
+            SetTextColor(
+                hdc,
+                GetSysColor(
+                    isSelected
+                        ? COLOR_HIGHLIGHTTEXT
+                        : COLOR_WINDOWTEXT
+                )
+            );
+        
         
         // Establish an inset text rectangle
         RECT textRect = rowRect;
@@ -1755,6 +1775,8 @@ static void DrawDeckLibraryList(
             DT_LEFT | DT_VCENTER | DT_SINGLELINE |
             DT_END_ELLIPSIS | DT_NOPREFIX
         );
+        
+        SetTextColor(hdc, oldTextColor);
         
     }
     
@@ -2034,6 +2056,9 @@ static void RefreshDeckLibrary(
     library->deckCount = 0;
     library->scanSucceeded = FALSE;
     library->incomplete = FALSE;
+    
+    library->hasSelection = FALSE;
+    library->selectedDeckIndex = 0;
     
     char directory[MAX_PATH];
     
@@ -2943,6 +2968,48 @@ BOOL HandleDecksClick(
         OpenDeckDialog(hwnd, app);
         
         return TRUE;
+    }
+    
+    DeckLibrary *library = &app->deckLibrary;
+    
+    if (!library->scanSucceeded ||
+        !PtInRect(&layout.deckList, mousePosition))
+    {
+        return FALSE;
+    }
+    
+    for (size_t i = 0; i < library->deckCount; i++)
+    {
+        RECT rowRect;
+        
+        // Calculate the row rectangle
+        // Break if the row doesn't fit
+        if (!GetListRowRect(
+                &layout.deckList,
+                i,
+                &rowRect))
+        {
+            break;
+        }
+        
+        // Check whether the mouse position
+        // intersects this rectangle
+        if (PtInRect(&rowRect, mousePosition))
+        {
+            if (library->hasSelection &&
+                library->selectedDeckIndex == i)
+            {
+                return FALSE;
+            }
+            
+            library->hasSelection = TRUE;
+            library->selectedDeckIndex = i;
+            
+            return TRUE;
+        }
+        
+        // If it does, update the selection
+        // state and return TRUE
     }
     
     return FALSE;

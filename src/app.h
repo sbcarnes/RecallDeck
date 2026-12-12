@@ -104,6 +104,9 @@ typedef struct DeckLibrary
     
     size_t deckCount;
     
+    BOOL hasSelection;
+    size_t selectedDeckIndex;
+    
     BOOL scanSucceeded;
     BOOL incomplete;
 } DeckLibrary;
