@@ -1059,7 +1059,7 @@ static void GetMainContentRect(
     );
 }
 
-static int GetEditorVisibleRowCount(
+static int GetListVisibleRowCount(
     const RECT *listRect
 )
 {
@@ -1078,18 +1078,36 @@ static int GetEditorVisibleRowCount(
         (LIST_ROW_HEIGHT + LIST_ROW_GAP);
 }
 
-static int GetEditorMaxScrollRow(
+static int GetListMaxScrollRow(
     const RECT *listRect,
-    const Deck *deck
+    size_t itemCount
 )
 {
-    int visibleCount = GetEditorVisibleRowCount(listRect);
+    int visibleCount = GetListVisibleRowCount(listRect);
     
-    int maxScrollRow = (int)deck->cardCount - visibleCount;
+    int maxScrollRow = (int)itemCount - visibleCount;
     
     return maxScrollRow > 0
         ? maxScrollRow
         : 0;
+}
+
+static int ClampListScrollRow(
+    int row,
+    int maxScrollRow
+)
+{
+    if (row < 0)
+    {
+        return 0;
+    }
+    
+    if (row > maxScrollRow)
+    {
+        return maxScrollRow;
+    }
+    
+    return row;
 }
 
 static BOOL GetEditorScrollbarRects(
@@ -1100,9 +1118,9 @@ static BOOL GetEditorScrollbarRects(
     RECT *thumbRect
 )
 {
-    int visibleCount = GetEditorVisibleRowCount(listRect);
+    int visibleCount = GetListVisibleRowCount(listRect);
     
-    int maxScrollRow = GetEditorMaxScrollRow(listRect, deck);
+    int maxScrollRow = GetListMaxScrollRow(listRect, deck->cardCount);
     
     if (visibleCount == 0 || maxScrollRow == 0)
     {
@@ -1716,13 +1734,17 @@ static void DrawDeckLibraryList(
     
     int oldBackgroundMode = SetBkMode(hdc, TRANSPARENT);
     
-    for (size_t i = 0; i < library->deckCount; i++)
+    for (size_t i = (size_t)library->firstVisibleRow;
+         i < library->deckCount;
+         i++)
     {
         RECT rowRect;
         
+        size_t rowIndex = i - (size_t)library->firstVisibleRow;
+        
         if (!GetListRowRect(
                 listRect,
-                i,
+                rowIndex,
                 &rowRect))
         {
             break;
@@ -2059,6 +2081,7 @@ static void RefreshDeckLibrary(
     
     library->hasSelection = FALSE;
     library->selectedDeckIndex = 0;
+    library->firstVisibleRow = 0;
     
     char directory[MAX_PATH];
     
@@ -2978,15 +3001,19 @@ BOOL HandleDecksClick(
         return FALSE;
     }
     
-    for (size_t i = 0; i < library->deckCount; i++)
+    for (size_t i = (size_t)library->firstVisibleRow;
+         i < library->deckCount;
+         i++)
     {
         RECT rowRect;
+        
+        size_t rowIndex = i - (size_t)library->firstVisibleRow;
         
         // Calculate the row rectangle
         // Break if the row doesn't fit
         if (!GetListRowRect(
                 &layout.deckList,
-                i,
+                rowIndex,
                 &rowRect))
         {
             break;
@@ -3224,9 +3251,9 @@ void UpdateEditorControls(
     );
     
     int maxScrollRow =
-        GetEditorMaxScrollRow(
+        GetListMaxScrollRow(
             &layout.cardList,
-            &app->deck
+            app->deck.cardCount
         );
     
     if (editor->firstVisibleRow < 0)
@@ -3271,6 +3298,89 @@ void UpdateEditorControls(
     ShowWindow(editor->idEdit, SW_SHOW);
 }
 
+void ClampDeckLibraryScroll(
+    AppState *app,
+    const RECT *clientRect
+)
+{
+    DecksLayout layout;
+    
+    if (!GetDecksLayoutRects(
+            clientRect,
+            &layout))
+    {
+        return;
+    }
+    
+    DeckLibrary *library = &app->deckLibrary;
+    
+    int maxScrollRow =
+        GetListMaxScrollRow(
+            &layout.deckList,
+            library->deckCount
+        );
+    
+    library->firstVisibleRow =
+        ClampListScrollRow(
+            library->firstVisibleRow,
+            maxScrollRow
+        );
+}
+
+BOOL HandleDecksScroll(
+    AppState *app,
+    const RECT *clientRect,
+    POINT mousePosition,
+    int wheelDelta
+)
+{
+    DecksLayout layout;
+    
+    if (!GetDecksLayoutRects(
+            clientRect,
+            &layout))
+    {
+        return FALSE;
+    }
+    
+    if (!PtInRect(&layout.deckList, mousePosition))
+    {
+        return FALSE;
+    }
+    
+    DeckLibrary *library = &app->deckLibrary;
+    
+    if (!library->scanSucceeded)
+    {
+        return FALSE;
+    }
+    
+    int maxScrollRow =
+        GetListMaxScrollRow(
+            &layout.deckList,
+            library->deckCount
+        );
+    
+    int previousRow = library->firstVisibleRow;
+    
+    if (wheelDelta > 0)
+    {
+        library->firstVisibleRow--;
+    }
+    else if (wheelDelta < 0)
+    {
+        library->firstVisibleRow++;
+    }
+    
+    library->firstVisibleRow =
+        ClampListScrollRow(
+            library->firstVisibleRow,
+            maxScrollRow
+        );
+    
+    return library->firstVisibleRow != previousRow;
+}
+
 BOOL HandleEditorScroll(
     AppState *app,
     const RECT *clientRect,
@@ -3293,9 +3403,9 @@ BOOL HandleEditorScroll(
     EditorView *editor = &app->editorView;
     
     int maxScrollRow =
-        GetEditorMaxScrollRow(
+        GetListMaxScrollRow(
             &layout.cardList,
-            &app->deck
+            app->deck.cardCount
         );
     
     int previousRow = editor->firstVisibleRow;
@@ -3402,9 +3512,9 @@ BOOL UpdateEditorScrollbarDrag(
     int availableTravel = trackHeight - thumbHeight;
     
     int maxScrollRow =
-        GetEditorMaxScrollRow(
+        GetListMaxScrollRow(
             &layout.cardList,
-            &app->deck
+            app->deck.cardCount
         );
     
     if (availableTravel <= 0 || maxScrollRow <= 0)

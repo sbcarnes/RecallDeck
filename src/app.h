@@ -106,6 +106,7 @@ typedef struct DeckLibrary
     
     BOOL hasSelection;
     size_t selectedDeckIndex;
+    int firstVisibleRow;
     
     BOOL scanSucceeded;
     BOOL incomplete;
@@ -246,6 +247,18 @@ BOOL HandleModeTabClick(
 void UpdateEditorControls(
     HWND hwnd,
     AppState *app
+);
+
+void ClampDeckLibraryScroll(
+    AppState *app,
+    const RECT *clientRect
+);
+
+BOOL HandleDecksScroll(
+    AppState *app,
+    const RECT *clientRect,
+    POINT mousePosition,
+    int wheelDelta
 );
 
 BOOL HandleEditorScroll(

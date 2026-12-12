@@ -501,6 +501,15 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                     wheelDelta
                 );
             }
+            else if (app.mode == APP_MODE_DECK_SELECT)
+            {
+                didScroll = HandleDecksScroll(
+                    &app,
+                    &clientRect,
+                    mousePosition,
+                    wheelDelta
+                );
+            }
             else if (app.mode == APP_MODE_EDITOR)
             {
                 didScroll = HandleEditorScroll(
@@ -568,6 +577,14 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             if (wParam != SIZE_MINIMIZED)
             {
                 UpdateEditorControls(hwnd, &app);
+                
+                RECT clientRect;
+                GetClientRect(hwnd, &clientRect);
+                
+                ClampDeckLibraryScroll(
+                    &app,
+                    &clientRect
+                );
                 
                 InvalidateRect(hwnd, NULL, FALSE);
             }
