@@ -1780,7 +1780,8 @@ static void DrawModeTab(
 static void DrawDeckLibraryList(
     HDC hdc,
     const RECT *listRect,
-    const DeckLibrary *library
+    const DeckLibrary *library,
+    const char *activeDeckPath
 )
 {
     if (!library->scanSucceeded)
@@ -1809,6 +1810,14 @@ static void DrawDeckLibraryList(
         BOOL isSelected =
             library->hasSelection &&
             library->selectedDeckIndex == i;
+        
+        BOOL isActive =
+            activeDeckPath != NULL &&
+            activeDeckPath[0] != '\0' &&
+            _stricmp(
+                library->filePaths[i],
+                activeDeckPath
+            ) == 0;
         
         
         // Draw the row background
@@ -1844,10 +1853,23 @@ static void DrawDeckLibraryList(
         RECT textRect = rowRect;
         InflateRect(&textRect, -6, 0);
         
+        char displayName[MAX_PATH + 16];
+        
+        snprintf(
+            displayName,
+            sizeof(displayName),
+            "%s%s",
+            isActive
+                ? "[Active] "
+                : "",
+            GetFileNameFromPath(library->filePaths[i])
+        );
+        
         // Draw the filename
         DrawTextA(
             hdc,
-            GetFileNameFromPath(library->filePaths[i]),
+            //GetFileNameFromPath(library->filePaths[i]),
+            displayName,
             -1,
             &textRect,
             DT_LEFT | DT_VCENTER | DT_SINGLELINE |
@@ -4185,7 +4207,10 @@ void DrawDecksShell(
     DrawDeckLibraryList(
         hdc,
         &layout.deckList,
-        &app->deckLibrary
+        &app->deckLibrary,
+        &app->deckLoadStatus.fileLoaded
+            ? app->deckFilePath
+            : NULL
     );
     
     DrawListScrollbar(
