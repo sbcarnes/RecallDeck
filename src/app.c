@@ -59,6 +59,15 @@ typedef struct DecksLayout
     RECT loadDeckButton;
 } DecksLayout;
 
+typedef struct DeckCandidate
+{
+    Deck deck;
+    DeckLoadStatus status;
+    
+    char deckFilePath[MAX_PATH];
+    char progressFilePath[MAX_PATH];
+} DeckCandidate;
+
 /* =========================================================
    Private: initialization helpers
    ========================================================= */
@@ -1868,7 +1877,6 @@ static void DrawDeckLibraryList(
         // Draw the filename
         DrawTextA(
             hdc,
-            //GetFileNameFromPath(library->filePaths[i]),
             displayName,
             -1,
             &textRect,
@@ -2171,6 +2179,9 @@ static void RefreshDeckLibrary(
     library->selectedDeckIndex = 0;
     library->firstVisibleRow = 0;
     
+    library->previewStatus = (DeckLoadStatus){0};
+    library->previewProgressFilePath[0] = '\0';
+    
     library->isScrollbarDragging = FALSE;
     library->scrollbarDragOffset = 0;
     
@@ -2309,65 +2320,62 @@ static void ResetDeckViewState(
     BeginNewCardDraft(editor);
 }
 
-static BOOL LoadActiveDeck(
-    AppState *app,
-    const char *deckFilePath
+static BOOL ReadDeckCandidate(
+    const char *deckFilePath,
+    DeckCandidate *candidate
 )
 {
-    if (app == NULL || deckFilePath == NULL ||
+    if (candidate == NULL || deckFilePath == NULL ||
         deckFilePath[0] == '\0')
     {
         return FALSE;
     }
     
-    char candidateDeckFilePath[MAX_PATH];
-    char candidateProgressFilePath[MAX_PATH];
+    *candidate = (DeckCandidate){0};
     
     DWORD pathLength = GetFullPathNameA(
         deckFilePath,
-        sizeof(candidateDeckFilePath),
-        candidateDeckFilePath,
+        sizeof(candidate->deckFilePath),
+        candidate->deckFilePath,
         NULL
     );
     
     if (pathLength == 0 ||
-        pathLength >= sizeof(candidateDeckFilePath))
+        pathLength >= sizeof(candidate->deckFilePath))
     {
         return FALSE;
     }
     
     if (!BuildProgressFilePath(
-            candidateDeckFilePath,
-            candidateProgressFilePath,
-            sizeof(candidateProgressFilePath)))
+            candidate->deckFilePath,
+            candidate->progressFilePath,
+            sizeof(candidate->progressFilePath)))
     {
         return FALSE;
     }
     
     char deckFileText[8192];
-    Deck candidateDeck = {0};
-    DeckLoadStatus candidateStatus = {0};
     
-    candidateStatus.fileLoaded =
+    candidate->status.fileLoaded =
         ReadDeckFile(
-            candidateDeckFilePath,
+            candidate->deckFilePath,
             deckFileText,
             sizeof(deckFileText)
         );
     
-    if (!candidateStatus.fileLoaded)
+    if (!candidate->status.fileLoaded)
     {
         return FALSE;
     }
     
-    candidateStatus.nameLoaded =
+    candidate->status.nameLoaded =
         ExtractDeckName(
             deckFileText,
-            candidateStatus.deckName,
-            sizeof(candidateStatus.deckName)
+            candidate->status.deckName,
+            sizeof(candidate->status.deckName)
         );
     
-    if (!candidateStatus.nameLoaded)
+    if (!candidate->status.nameLoaded)
     {
         return FALSE;
     }
@@ -2379,12 +2387,12 @@ static BOOL LoadActiveDeck(
         return FALSE;
     }
     
-    candidateStatus.cardCountLoaded = TRUE;
-    candidateStatus.cardCount = parsedCardCount;
+    candidate->status.cardCountLoaded = TRUE;
+    candidate->status.cardCount = parsedCardCount;
     
-    candidateDeck.cardCount = (size_t)parsedCardCount;
+    candidate->deck.cardCount = (size_t)parsedCardCount;
     
-    for (size_t i = 0; i < candidateDeck.cardCount; i++)
+    for (size_t i = 0; i < candidate->deck.cardCount; i++)
     {
         char cardId[64];
         char frontText[256];
@@ -2405,7 +2413,7 @@ static BOOL LoadActiveDeck(
         }
         
         InitializeFlashcard(
-            &candidateDeck.cards[i],
+            &candidate->deck.cards[i],
             cardId,
             frontText,
             backText
@@ -2413,7 +2421,7 @@ static BOOL LoadActiveDeck(
         
     }
     
-    DWORD attributes = GetFileAttributesA(candidateProgressFilePath);
+    DWORD attributes = GetFileAttributesA(candidate->progressFilePath);
     
     if (attributes == INVALID_FILE_ATTRIBUTES)
     {
@@ -2429,46 +2437,98 @@ static BOOL LoadActiveDeck(
             return FALSE;
         }
         
-        candidateStatus.progressLoaded =
+        candidate->status.progressLoaded =
             LoadDeckProgress(
-                candidateProgressFilePath,
-                &candidateDeck
+                candidate->progressFilePath,
+                &candidate->deck
             );
         
-        if (!candidateStatus.progressLoaded)
+        if (!candidate->status.progressLoaded)
         {
             return FALSE;
         }
     }
     
-    BuildDueReviewOrder(&candidateDeck);
-    ShuffleReviewOrder(&candidateDeck);
+    return TRUE;
+}
+
+static BOOL LoadActiveDeck(
+    AppState *app,
+    const char *deckFilePath
+)
+{
+    if (app == NULL)
+    {
+        return FALSE;
+    }
     
-    app->deck = candidateDeck;
-    app->deckLoadStatus = candidateStatus;
+    DeckCandidate candidate;
+    
+    if (!ReadDeckCandidate(
+            deckFilePath,
+            &candidate))
+    {
+        return FALSE;
+    }
+    
+    BuildDueReviewOrder(&candidate.deck);
+    ShuffleReviewOrder(&candidate.deck);
+    
+    app->deck = candidate.deck;
+    app->deckLoadStatus = candidate.status;
     
     strcpy(
         app->deckFilePath,
-        candidateDeckFilePath
+        candidate.deckFilePath
     );
     
     strcpy(
         app->progressFilePath,
-        candidateProgressFilePath
+        candidate.progressFilePath
     );
     
-    if (app->deck.reviewCount > 0)
-    {
-        app->reviewMode = REVIEW_MODE_ACTIVE;
-    }
-    else
-    {
-        app->reviewMode = REVIEW_MODE_NO_CARDS_DUE;
-    }
+    app->reviewMode =
+        app->deck.reviewCount > 0
+            ? REVIEW_MODE_ACTIVE
+            : REVIEW_MODE_NO_CARDS_DUE;
     
     ResetDeckViewState(app);
     
     return TRUE;
+}
+
+static void UpdateSelectedDeckPreview(
+    DeckLibrary *library
+)
+{
+    library->previewStatus = (DeckLoadStatus){0};
+    library->previewProgressFilePath[0] = '\0';
+    
+    if (!HasValidDeckSelection(library))
+    {
+        return;
+    }
+    
+    const char *selectedPath =
+        library->filePaths[
+            library->selectedDeckIndex
+        ];
+    
+    DeckCandidate candidate;
+    
+    if (!ReadDeckCandidate(
+            selectedPath,
+            &candidate))
+    {
+        return;
+    }
+    
+    library->previewStatus = candidate.status;
+    
+    strcpy(
+        library->previewProgressFilePath,
+        candidate.progressFilePath
+    );
 }
 
 static void WarnAboutInterruptedProgressSave(
@@ -3156,6 +3216,8 @@ BOOL HandleDecksClick(
             
             library->hasSelection = TRUE;
             library->selectedDeckIndex = i;
+            
+            UpdateSelectedDeckPreview(library);
             
             return TRUE;
         }
@@ -4208,7 +4270,7 @@ void DrawDecksShell(
         hdc,
         &layout.deckList,
         &app->deckLibrary,
-        &app->deckLoadStatus.fileLoaded
+        app->deckLoadStatus.fileLoaded
             ? app->deckFilePath
             : NULL
     );
@@ -4262,9 +4324,41 @@ void DrawDecksShell(
         DT_SINGLELINE | DT_NOPREFIX
     );
     
+    BOOL hasSelection = HasValidDeckSelection(library);
+    
+    BOOL selectedIsActive =
+        hasSelection &&
+        app->deckLoadStatus.fileLoaded &&
+        _stricmp(
+            library->filePaths[library->selectedDeckIndex],
+            app->deckFilePath
+        ) == 0;
+    
+    BOOL usePreview =
+        hasSelection && !selectedIsActive;
+    
+    const DeckLoadStatus *status =
+        usePreview
+            ? &library->previewStatus
+            : &app->deckLoadStatus;
+    
+    const char *deckPath =
+        usePreview
+            ? library->filePaths[library->selectedDeckIndex]
+            : app->deckFilePath;
+    
+    const char *progressPath =
+        usePreview
+            ? library->previewProgressFilePath
+            : app->progressFilePath;
+    
     DrawTextA(
         hdc,
-        "Currently loaded deck",
+        !hasSelection
+            ? "Currently loaded deck"
+            : selectedIsActive
+                ? "Selected deck (active)"
+                : "Selected deck (inactive)",
         -1,
         &layout.panelHeading,
         DT_LEFT | DT_VCENTER |
@@ -4282,9 +4376,9 @@ void DrawDecksShell(
         textBuffer,
         sizeof(textBuffer),
         "Deck name: %s",
-        app->deckLoadStatus.nameLoaded
-            ? app->deckLoadStatus.deckName
-            : "None"
+        status->nameLoaded
+            ? status->deckName
+            : "Unavailable"
     );
     
     DrawTextA(
@@ -4295,12 +4389,23 @@ void DrawDecksShell(
         textFormat
     );
     
-    snprintf(
-        textBuffer,
-        sizeof(textBuffer),
-        "Cards: %zu",
-        app->deck.cardCount
-    );
+    if (status->cardCountLoaded)
+    {
+        snprintf(
+            textBuffer,
+            sizeof(textBuffer),
+            "Cards: %d",
+            status->cardCount
+        );
+    }
+    else
+    {
+        snprintf(
+            textBuffer,
+            sizeof(textBuffer),
+            "Cards: Unavailable"
+        );
+    }
     
     DrawTextA(
         hdc,
@@ -4314,8 +4419,8 @@ void DrawDecksShell(
         textBuffer,
         sizeof(textBuffer),
         "Deck file: %s",
-        app->deckLoadStatus.fileLoaded
-            ? GetFileNameFromPath(app->deckFilePath)
+        deckPath[0] != '\0'
+            ? GetFileNameFromPath(deckPath)
             : "None"
     );
     
@@ -4331,8 +4436,8 @@ void DrawDecksShell(
         textBuffer,
         sizeof(textBuffer),
         "Progress file: %s",
-        app->deckLoadStatus.fileLoaded
-            ? GetFileNameFromPath(app->progressFilePath)
+        progressPath[0] != '\0'
+            ? GetFileNameFromPath(progressPath)
             : "None"
     );
     

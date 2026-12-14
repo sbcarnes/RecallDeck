@@ -98,6 +98,17 @@ typedef struct EditorView
     int validationPulseTicks;
 } EditorView;
 
+typedef struct DeckLoadStatus
+{
+    BOOL fileLoaded;
+    BOOL nameLoaded;
+    BOOL cardCountLoaded;
+    BOOL progressLoaded;
+    
+    char deckName[128];
+    int cardCount;
+} DeckLoadStatus;
+
 typedef struct DeckLibrary
 {
     char filePaths[MAX_LIBRARY_DECKS][MAX_PATH];
@@ -111,20 +122,12 @@ typedef struct DeckLibrary
     BOOL isScrollbarDragging;
     int scrollbarDragOffset;
     
+    DeckLoadStatus previewStatus;
+    char previewProgressFilePath[MAX_PATH];
+    
     BOOL scanSucceeded;
     BOOL incomplete;
 } DeckLibrary;
-
-typedef struct DeckLoadStatus
-{
-    BOOL fileLoaded;
-    BOOL nameLoaded;
-    BOOL cardCountLoaded;
-    BOOL progressLoaded;
-    
-    char deckName[128];
-    int cardCount;
-} DeckLoadStatus;
 
 typedef struct AppState
 {
