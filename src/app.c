@@ -2127,6 +2127,16 @@ static int CompareDeckPaths(
     );
 }
 
+static BOOL HasValidDeckSelection(
+    const DeckLibrary *library
+)
+{
+    return library->scanSucceeded &&
+        library->hasSelection &&
+        library->selectedDeckIndex <
+            library->deckCount;
+}
+
 static void RefreshDeckLibrary(
     DeckLibrary *library
 )
@@ -2485,6 +2495,32 @@ static void WarnAboutInterruptedProgressSave(
     );
 }
 
+static BOOL LoadDeckWithFeedback(
+    HWND hwnd,
+    AppState *app,
+    const char *deckFilePath
+)
+{
+    if (!LoadActiveDeck(app, deckFilePath))
+    {
+        MessageBoxA(
+            hwnd,
+            "Unable to load the selected deck.",
+            "Deck Loading Error",
+            MB_OK | MB_ICONERROR
+        );
+        
+        return FALSE;
+    }
+    
+    WarnAboutInterruptedProgressSave(
+        hwnd,
+        app->progressFilePath
+    );
+    
+    return TRUE;
+}
+
 static void OpenDeckDialog(
     HWND hwnd,
     AppState *app
@@ -2528,22 +2564,11 @@ static void OpenDeckDialog(
         return;
     }
     
-    if (!LoadActiveDeck(app, selectedPath))
-    {
-        MessageBoxA(
-            hwnd,
-            "Unable to load the selected deck.",
-            "Deck Loading Error",
-            MB_OK | MB_ICONERROR
-        );
-    }
-    else
-    {
-        WarnAboutInterruptedProgressSave(
-            hwnd,
-            app->progressFilePath
-        );
-    }
+    LoadDeckWithFeedback(
+        hwnd,
+        app,
+        selectedPath
+    );
 }
 
 /* =========================================================
@@ -3054,6 +3079,22 @@ BOOL HandleDecksClick(
     
     DeckLibrary *library = &app->deckLibrary;
     
+    if (PtInRect(&layout.loadDeckButton, mousePosition))
+    {
+        // Reject the click if selection is invalid
+        if (!HasValidDeckSelection(library))
+        {
+            return FALSE;
+        }
+        
+        // Retrieve the selected deck's file path
+        const char *selectedPath =
+            library->filePaths[library->selectedDeckIndex];
+        
+        // Load the deck and return the result
+        return LoadDeckWithFeedback(hwnd, app, selectedPath);
+    }
+    
     if (!library->scanSucceeded ||
         !PtInRect(&layout.deckList, mousePosition))
     {
@@ -3080,6 +3121,9 @@ BOOL HandleDecksClick(
         
         // Check whether the mouse position
         // intersects this rectangle
+        
+        // If it does, update the selection
+        // state and return TRUE
         if (PtInRect(&rowRect, mousePosition))
         {
             if (library->hasSelection &&
@@ -3093,9 +3137,6 @@ BOOL HandleDecksClick(
             
             return TRUE;
         }
-        
-        // If it does, update the selection
-        // state and return TRUE
     }
     
     return FALSE;
@@ -4277,6 +4318,28 @@ void DrawDecksShell(
         &layout.progressFile,
         textFormat
     );
+    
+    BOOL canLoad =
+        HasValidDeckSelection(library);
+    
+    COLORREF oldTextColor =
+        SetTextColor(
+            hdc,
+            GetSysColor(
+                canLoad
+                    ? COLOR_WINDOWTEXT
+                    : COLOR_GRAYTEXT
+            )
+        );
+    
+    DrawModeTab(
+        hdc,
+        &layout.loadDeckButton,
+        "Load Selected Deck",
+        FALSE
+    );
+    
+    SetTextColor(hdc, oldTextColor);
     
     DrawModeTab(
         hdc,
