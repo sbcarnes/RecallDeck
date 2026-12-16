@@ -49,6 +49,7 @@ typedef struct DecksLayout
     RECT panelHeading;
     RECT deckName;
     RECT cardCount;
+    RECT dueCount;
     RECT deckFile;
     RECT progressFile;
     RECT openDeckButton;
@@ -320,6 +321,23 @@ static BOOL IsCardDue(
         card->dueDate,
         today
     ) <= 0;
+}
+
+static size_t CountDueCards(
+    const Deck *deck
+)
+{
+    size_t dueCount = 0;
+    
+    for (size_t i = 0; i < deck->cardCount; i++)
+    {
+        if (IsCardDue(&deck->cards[i]))
+        {
+            dueCount++;
+        }
+    }
+    
+    return dueCount;
 }
 
 static unsigned int GetCardReviewWeight(
@@ -821,7 +839,7 @@ static BOOL GetDecksLayoutRects(
 {
     const int margin = 20;
     const int contentTop = 90;
-    const int panelHeight = 160;
+    const int panelHeight = 184;
     const int panelPadding = 12;
     const int rowHeight = 24;
     const int gap = 20;
@@ -882,11 +900,19 @@ static BOOL GetDecksLayoutRects(
     );
     
     SetRect(
-        &layout->deckFile,
+        &layout->dueCount,
         layout->activeDeckPanel.left + panelPadding,
         layout->cardCount.bottom,
         layout->activeDeckPanel.right - panelPadding,
         layout->cardCount.bottom + rowHeight
+    );
+    
+    SetRect(
+        &layout->deckFile,
+        layout->activeDeckPanel.left + panelPadding,
+        layout->dueCount.bottom,
+        layout->activeDeckPanel.right - panelPadding,
+        layout->dueCount.bottom + rowHeight
     );
     
     SetRect(
@@ -2181,6 +2207,7 @@ static void RefreshDeckLibrary(
     
     library->previewStatus = (DeckLoadStatus){0};
     library->previewProgressFilePath[0] = '\0';
+    library->previewDueCount = 0;
     
     library->isScrollbarDragging = FALSE;
     library->scrollbarDragOffset = 0;
@@ -2503,6 +2530,7 @@ static void UpdateSelectedDeckPreview(
 {
     library->previewStatus = (DeckLoadStatus){0};
     library->previewProgressFilePath[0] = '\0';
+    library->previewDueCount = 0;
     
     if (!HasValidDeckSelection(library))
     {
@@ -2524,6 +2552,8 @@ static void UpdateSelectedDeckPreview(
     }
     
     library->previewStatus = candidate.status;
+    
+    library->previewDueCount = CountDueCards(&candidate.deck);
     
     strcpy(
         library->previewProgressFilePath,
@@ -4412,6 +4442,37 @@ void DrawDecksShell(
         textBuffer,
         -1,
         &layout.cardCount,
+        textFormat
+    );
+    
+    if (status->cardCountLoaded)
+    {
+        size_t dueCount =
+            usePreview
+                ? library->previewDueCount
+                : CountDueCards(&app->deck);
+        
+        snprintf(
+            textBuffer,
+            sizeof(textBuffer),
+            "Cards due: %zu",
+            dueCount
+        );
+    }
+    else
+    {
+        snprintf(
+            textBuffer,
+            sizeof(textBuffer),
+            "Cards due: Unavailable"
+        );
+    }
+    
+    DrawTextA(
+        hdc,
+        textBuffer,
+        -1,
+        &layout.dueCount,
         textFormat
     );
     

@@ -124,6 +124,7 @@ typedef struct DeckLibrary
     
     DeckLoadStatus previewStatus;
     char previewProgressFilePath[MAX_PATH];
+    size_t previewDueCount;
     
     BOOL scanSucceeded;
     BOOL incomplete;
