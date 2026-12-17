@@ -1145,6 +1145,39 @@ static int ClampListScrollRow(
     return row;
 }
 
+static BOOL UpdateListWheelScroll(
+    const RECT *listRect,
+    size_t itemCount,
+    int wheelDelta,
+    int *firstVisibleRow
+)
+{
+    int maxScrollRow =
+        GetListMaxScrollRow(
+            listRect,
+            itemCount
+        );
+    
+    int previousRow = *firstVisibleRow;
+    
+    if (wheelDelta > 0)
+    {
+        (*firstVisibleRow)--;
+    }
+    else if (wheelDelta < 0)
+    {
+        (*firstVisibleRow)++;
+    }
+    
+    *firstVisibleRow =
+        ClampListScrollRow(
+            *firstVisibleRow,
+            maxScrollRow
+        );
+    
+    return *firstVisibleRow != previousRow;
+}
+
 static BOOL GetListScrollbarRects(
     const RECT *listRect,
     size_t itemCount,
@@ -3470,15 +3503,11 @@ void UpdateEditorControls(
             app->deck.cardCount
         );
     
-    if (editor->firstVisibleRow < 0)
-    {
-        editor->firstVisibleRow = 0;
-    }
-    
-    if (editor->firstVisibleRow > maxScrollRow)
-    {
-        editor->firstVisibleRow = maxScrollRow;
-    }
+    editor->firstVisibleRow =
+        ClampListScrollRow(
+            editor->firstVisibleRow,
+            maxScrollRow
+        );
     
     MoveWindow(
         editor->idEdit,
@@ -3569,30 +3598,12 @@ BOOL HandleDecksScroll(
         return FALSE;
     }
     
-    int maxScrollRow =
-        GetListMaxScrollRow(
-            &layout.deckList,
-            library->deckCount
-        );
-    
-    int previousRow = library->firstVisibleRow;
-    
-    if (wheelDelta > 0)
-    {
-        library->firstVisibleRow--;
-    }
-    else if (wheelDelta < 0)
-    {
-        library->firstVisibleRow++;
-    }
-    
-    library->firstVisibleRow =
-        ClampListScrollRow(
-            library->firstVisibleRow,
-            maxScrollRow
-        );
-    
-    return library->firstVisibleRow != previousRow;
+    return UpdateListWheelScroll(
+        &layout.deckList,
+        library->deckCount,
+        wheelDelta,
+        &library->firstVisibleRow
+    );
 }
 
 BOOL HandleEditorScroll(
@@ -3616,34 +3627,12 @@ BOOL HandleEditorScroll(
     
     EditorView *editor = &app->editorView;
     
-    int maxScrollRow =
-        GetListMaxScrollRow(
-            &layout.cardList,
-            app->deck.cardCount
-        );
-    
-    int previousRow = editor->firstVisibleRow;
-    
-    if (wheelDelta > 0)
-    {
-        editor->firstVisibleRow--;
-    }
-    else if (wheelDelta < 0)
-    {
-        editor->firstVisibleRow++;
-    }
-    
-    if (editor->firstVisibleRow < 0)
-    {
-        editor->firstVisibleRow = 0;
-    }
-    
-    if (editor->firstVisibleRow > maxScrollRow)
-    {
-        editor->firstVisibleRow = maxScrollRow;
-    }
-    
-    return editor->firstVisibleRow != previousRow;
+    return UpdateListWheelScroll(
+        &layout.cardList,
+        app->deck.cardCount,
+        wheelDelta,
+        &editor->firstVisibleRow
+    );
 }
 
 BOOL BeginDecksScrollbarDrag(
