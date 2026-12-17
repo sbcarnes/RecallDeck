@@ -1229,6 +1229,40 @@ static BOOL GetListScrollbarRects(
     return TRUE;
 }
 
+static BOOL BeginListScrollbarDrag(
+    const RECT *listRect,
+    size_t itemCount,
+    int firstVisibleRow,
+    POINT mousePosition,
+    BOOL *isScrollbarDragging,
+    int *scrollbarDragOffset
+)
+{
+    RECT trackRect;
+    RECT thumbRect;
+    
+    if (!GetListScrollbarRects(
+            listRect,
+            itemCount,
+            firstVisibleRow,
+            &trackRect,
+            &thumbRect))
+    {
+        return FALSE;
+    }
+    
+    if (!PtInRect(&thumbRect, mousePosition))
+    {
+        return FALSE;
+    }
+    
+    *isScrollbarDragging = TRUE;
+    
+    *scrollbarDragOffset = mousePosition.y - thumbRect.top;
+    
+    return TRUE;
+}
+
 static BOOL UpdateListScrollbarDrag(
     const RECT *listRect,
     size_t itemCount,
@@ -3643,14 +3677,11 @@ BOOL BeginDecksScrollbarDrag(
 {
     DeckLibrary *library = &app->deckLibrary;
     
-    RECT trackRect;
-    RECT thumbRect;
-    
     DecksLayout layout;
     
-    if(!GetDecksLayoutRects(
-        clientRect,
-        &layout))
+    if (!GetDecksLayoutRects(
+            clientRect,
+            &layout))
     {
         return FALSE;
     }
@@ -3660,26 +3691,15 @@ BOOL BeginDecksScrollbarDrag(
         return FALSE;
     }
     
-    if (!GetListScrollbarRects(
-            &layout.deckList,
-            library->deckCount,
-            library->firstVisibleRow,
-            &trackRect,
-            &thumbRect))
-    {
-        return FALSE;
-    }
+    return BeginListScrollbarDrag(
+        &layout.deckList,
+        library->deckCount,
+        library->firstVisibleRow,
+        mousePosition,
+        &library->isScrollbarDragging,
+        &library->scrollbarDragOffset
+    );
     
-    if (!PtInRect (&thumbRect, mousePosition))
-    {
-        return FALSE;
-    }
-    
-    library->isScrollbarDragging = TRUE;
-    
-    library->scrollbarDragOffset = mousePosition.y - thumbRect.top;
-    
-    return TRUE;
 }
 
 BOOL UpdateDecksScrollbarDrag(
@@ -3720,9 +3740,6 @@ BOOL BeginEditorScrollbarDrag(
 {
     EditorView *editor = &app->editorView;
     
-    RECT trackRect;
-    RECT thumbRect;
-    
     EditorLayout layout;
     
     GetEditorLayoutRects(
@@ -3730,26 +3747,14 @@ BOOL BeginEditorScrollbarDrag(
         &layout
     );
     
-    if (!GetListScrollbarRects(
-            &layout.cardList,
-            app->deck.cardCount,
-            editor->firstVisibleRow,
-            &trackRect,
-            &thumbRect))
-    {
-        return FALSE;
-    }
-    
-    if (!PtInRect(&thumbRect, mousePosition))
-    {
-        return FALSE;
-    }
-    
-    editor->isScrollbarDragging = TRUE;
-    
-    editor->scrollbarDragOffset = mousePosition.y - thumbRect.top;
-    
-    return TRUE;
+    return BeginListScrollbarDrag(
+        &layout.cardList,
+        app->deck.cardCount,
+        editor->firstVisibleRow,
+        mousePosition,
+        &editor->isScrollbarDragging,
+        &editor->scrollbarDragOffset
+    );
 }
 
 BOOL UpdateEditorScrollbarDrag(
