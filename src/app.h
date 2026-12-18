@@ -299,6 +299,10 @@ BOOL UpdateEditorScrollbarDrag(
     POINT mousePosition
 );
 
+BOOL EndScrollbarDrag(
+    AppState *app
+);
+
 /* =========================================================
    Drawing
    ========================================================= */

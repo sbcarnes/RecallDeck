@@ -3786,6 +3786,23 @@ BOOL UpdateEditorScrollbarDrag(
     );
 }
 
+BOOL EndScrollbarDrag(
+    AppState *app
+)
+{
+    BOOL wasDragging =
+        app->deckLibrary.isScrollbarDragging ||
+        app->editorView.isScrollbarDragging;
+    
+    app->deckLibrary.isScrollbarDragging = FALSE;
+    app->deckLibrary.scrollbarDragOffset = 0;
+    
+    app->editorView.isScrollbarDragging = FALSE;
+    app->editorView.scrollbarDragOffset = 0;
+    
+    return wasDragging;
+}
+
 /* =========================================================
    Public: drawing
    ========================================================= */

@@ -296,21 +296,8 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 GET_Y_LPARAM(lParam)
             };
             
-            if (app.deckLibrary.isScrollbarDragging)
+            if (EndScrollbarDrag(&app))
             {
-                app.deckLibrary.isScrollbarDragging = FALSE;
-                app.deckLibrary.scrollbarDragOffset = 0;
-                
-                ReleaseCapture();
-                
-                break;
-            }
-            
-            if (app.editorView.isScrollbarDragging)
-            {
-                app.editorView.isScrollbarDragging = FALSE;
-                app.editorView.scrollbarDragOffset = 0;
-                
                 ReleaseCapture();
                 
                 break;
@@ -570,11 +557,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         break;
         case WM_CAPTURECHANGED:
         {
-            app.deckLibrary.isScrollbarDragging = FALSE;
-            app.deckLibrary.scrollbarDragOffset = 0;
-            
-            app.editorView.isScrollbarDragging = FALSE;
-            app.editorView.scrollbarDragOffset = 0;
+            EndScrollbarDrag(&app);
         }
         break;
         case WM_COMMAND:
