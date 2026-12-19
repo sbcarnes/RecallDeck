@@ -1893,13 +1893,13 @@ static void DrawDeckLibraryList(
     
     int oldBackgroundMode = SetBkMode(hdc, TRANSPARENT);
     
-    for (size_t i = (size_t)library->firstVisibleRow;
+    for (size_t i = (size_t)library->scroll.firstVisibleRow;
          i < library->deckCount;
          i++)
     {
         RECT rowRect;
         
-        size_t rowIndex = i - (size_t)library->firstVisibleRow;
+        size_t rowIndex = i - (size_t)library->scroll.firstVisibleRow;
         
         if (!GetListRowRect(
                 listRect,
@@ -1999,11 +1999,11 @@ static void DrawEditorCardList(
     
     int oldBackgroundMode = SetBkMode(hdc, TRANSPARENT);
     
-    for (size_t i = (size_t)editor->firstVisibleRow; i < deck->cardCount; i++)
+    for (size_t i = (size_t)editor->scroll.firstVisibleRow; i < deck->cardCount; i++)
     {
         RECT rowRect;
         
-        size_t rowIndex = i - (size_t)editor->firstVisibleRow;
+        size_t rowIndex = i - (size_t)editor->scroll.firstVisibleRow;
         
         if (!GetListRowRect(
                 listRect,
@@ -2270,14 +2270,14 @@ static void RefreshDeckLibrary(
     
     library->hasSelection = FALSE;
     library->selectedDeckIndex = 0;
-    library->firstVisibleRow = 0;
+    library->scroll.firstVisibleRow = 0;
     
     library->previewStatus = (DeckLoadStatus){0};
     library->previewProgressFilePath[0] = '\0';
     library->previewDueCount = 0;
     
-    library->isScrollbarDragging = FALSE;
-    library->scrollbarDragOffset = 0;
+    library->scroll.isScrollbarDragging = FALSE;
+    library->scroll.scrollbarDragOffset = 0;
     
     char directory[MAX_PATH];
     
@@ -2405,9 +2405,9 @@ static void ResetDeckViewState(
     
     EditorView *editor = &app->editorView;
     
-    editor->firstVisibleRow = 0;
-    editor->isScrollbarDragging = FALSE;
-    editor->scrollbarDragOffset = 0;
+    editor->scroll.firstVisibleRow = 0;
+    editor->scroll.isScrollbarDragging = FALSE;
+    editor->scroll.scrollbarDragOffset = 0;
     
     ClearEditorValidation(editor);
     
@@ -2822,9 +2822,9 @@ BOOL InitializeEditorControls(
             63
         );
     
-    app->editorView.firstVisibleRow = 0;
-    app->editorView.isScrollbarDragging = FALSE;
-    app->editorView.scrollbarDragOffset = 0;
+    app->editorView.scroll.firstVisibleRow = 0;
+    app->editorView.scroll.isScrollbarDragging = FALSE;
+    app->editorView.scroll.scrollbarDragOffset = 0;
     
     app->editorView.validationMessage = NULL;
     app->editorView.validationPassed = FALSE;
@@ -3280,13 +3280,13 @@ BOOL HandleDecksClick(
         return FALSE;
     }
     
-    for (size_t i = (size_t)library->firstVisibleRow;
+    for (size_t i = (size_t)library->scroll.firstVisibleRow;
          i < library->deckCount;
          i++)
     {
         RECT rowRect;
         
-        size_t rowIndex = i - (size_t)library->firstVisibleRow;
+        size_t rowIndex = i - (size_t)library->scroll.firstVisibleRow;
         
         // Calculate the row rectangle
         // Break if the row doesn't fit
@@ -3396,11 +3396,11 @@ BOOL HandleEditorCardClick(
         return FALSE;
     }
     
-    for (size_t i = (size_t)editor->firstVisibleRow; i < app->deck.cardCount; i++)
+    for (size_t i = (size_t)editor->scroll.firstVisibleRow; i < app->deck.cardCount; i++)
     {
         RECT rowRect;
         
-        size_t rowIndex = i - (size_t)editor->firstVisibleRow;
+        size_t rowIndex = i - (size_t)editor->scroll.firstVisibleRow;
         
         if (!GetListRowRect(
                 &layout.cardList,
@@ -3537,9 +3537,9 @@ void UpdateEditorControls(
             app->deck.cardCount
         );
     
-    editor->firstVisibleRow =
+    editor->scroll.firstVisibleRow =
         ClampListScrollRow(
-            editor->firstVisibleRow,
+            editor->scroll.firstVisibleRow,
             maxScrollRow
         );
     
@@ -3597,9 +3597,9 @@ void ClampDeckLibraryScroll(
             library->deckCount
         );
     
-    library->firstVisibleRow =
+    library->scroll.firstVisibleRow =
         ClampListScrollRow(
-            library->firstVisibleRow,
+            library->scroll.firstVisibleRow,
             maxScrollRow
         );
 }
@@ -3636,7 +3636,7 @@ BOOL HandleDecksScroll(
         &layout.deckList,
         library->deckCount,
         wheelDelta,
-        &library->firstVisibleRow
+        &library->scroll.firstVisibleRow
     );
 }
 
@@ -3665,7 +3665,7 @@ BOOL HandleEditorScroll(
         &layout.cardList,
         app->deck.cardCount,
         wheelDelta,
-        &editor->firstVisibleRow
+        &editor->scroll.firstVisibleRow
     );
 }
 
@@ -3694,10 +3694,10 @@ BOOL BeginDecksScrollbarDrag(
     return BeginListScrollbarDrag(
         &layout.deckList,
         library->deckCount,
-        library->firstVisibleRow,
+        library->scroll.firstVisibleRow,
         mousePosition,
-        &library->isScrollbarDragging,
-        &library->scrollbarDragOffset
+        &library->scroll.isScrollbarDragging,
+        &library->scroll.scrollbarDragOffset
     );
     
 }
@@ -3710,7 +3710,7 @@ BOOL UpdateDecksScrollbarDrag(
 {
     DeckLibrary *library = &app->deckLibrary;
     
-    if (!library->isScrollbarDragging ||
+    if (!library->scroll.isScrollbarDragging ||
         !library->scanSucceeded)
     {
         return FALSE;
@@ -3727,8 +3727,8 @@ BOOL UpdateDecksScrollbarDrag(
         &layout.deckList,
         library->deckCount,
         mousePosition.y,
-        library->scrollbarDragOffset,
-        &library->firstVisibleRow
+        library->scroll.scrollbarDragOffset,
+        &library->scroll.firstVisibleRow
     );
 }
 
@@ -3750,10 +3750,10 @@ BOOL BeginEditorScrollbarDrag(
     return BeginListScrollbarDrag(
         &layout.cardList,
         app->deck.cardCount,
-        editor->firstVisibleRow,
+        editor->scroll.firstVisibleRow,
         mousePosition,
-        &editor->isScrollbarDragging,
-        &editor->scrollbarDragOffset
+        &editor->scroll.isScrollbarDragging,
+        &editor->scroll.scrollbarDragOffset
     );
 }
 
@@ -3772,7 +3772,7 @@ BOOL UpdateEditorScrollbarDrag(
     
     EditorView *editor = &app->editorView;
     
-    if (!editor->isScrollbarDragging)
+    if (!editor->scroll.isScrollbarDragging)
     {
         return FALSE;
     }
@@ -3781,8 +3781,8 @@ BOOL UpdateEditorScrollbarDrag(
         &layout.cardList,
         app->deck.cardCount,
         mousePosition.y,
-        editor->scrollbarDragOffset,
-        &editor->firstVisibleRow
+        editor->scroll.scrollbarDragOffset,
+        &editor->scroll.firstVisibleRow
     );
 }
 
@@ -3791,14 +3791,14 @@ BOOL EndScrollbarDrag(
 )
 {
     BOOL wasDragging =
-        app->deckLibrary.isScrollbarDragging ||
-        app->editorView.isScrollbarDragging;
+        app->deckLibrary.scroll.isScrollbarDragging ||
+        app->editorView.scroll.isScrollbarDragging;
     
-    app->deckLibrary.isScrollbarDragging = FALSE;
-    app->deckLibrary.scrollbarDragOffset = 0;
+    app->deckLibrary.scroll.isScrollbarDragging = FALSE;
+    app->deckLibrary.scroll.scrollbarDragOffset = 0;
     
-    app->editorView.isScrollbarDragging = FALSE;
-    app->editorView.scrollbarDragOffset = 0;
+    app->editorView.scroll.isScrollbarDragging = FALSE;
+    app->editorView.scroll.scrollbarDragOffset = 0;
     
     return wasDragging;
 }
@@ -4320,7 +4320,7 @@ void DrawDecksShell(
         hdc,
         &layout.deckList,
         app->deckLibrary.deckCount,
-        app->deckLibrary.firstVisibleRow
+        app->deckLibrary.scroll.firstVisibleRow
     );
     
     FrameRect(
@@ -4594,7 +4594,7 @@ void DrawEditorShell(
         hdc,
         &layout.cardList,
         deck->cardCount,
-        editor->firstVisibleRow
+        editor->scroll.firstVisibleRow
     );
     
     RECT idLabelRect =

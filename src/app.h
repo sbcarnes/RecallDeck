@@ -79,6 +79,13 @@ typedef struct FlashcardView
     CardHoverTarget hoverTarget;
 } FlashcardView;
 
+typedef struct ListScrollState
+{
+    int firstVisibleRow;
+    BOOL isScrollbarDragging;
+    int scrollbarDragOffset;
+} ListScrollState;
+
 typedef struct EditorView
 {
     HWND idEdit;
@@ -88,10 +95,7 @@ typedef struct EditorView
     BOOL hasSelection;
     size_t selectedCardIndex;
     
-    int firstVisibleRow;
-    
-    BOOL isScrollbarDragging;
-    int scrollbarDragOffset;
+    ListScrollState scroll;
     
     const char *validationMessage;
     BOOL validationPassed;
@@ -117,10 +121,8 @@ typedef struct DeckLibrary
     
     BOOL hasSelection;
     size_t selectedDeckIndex;
-    int firstVisibleRow;
     
-    BOOL isScrollbarDragging;
-    int scrollbarDragOffset;
+    ListScrollState scroll;
     
     DeckLoadStatus previewStatus;
     char previewProgressFilePath[MAX_PATH];
