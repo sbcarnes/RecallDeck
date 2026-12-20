@@ -1149,7 +1149,7 @@ static BOOL UpdateListWheelScroll(
     const RECT *listRect,
     size_t itemCount,
     int wheelDelta,
-    int *firstVisibleRow
+    ListScrollState *scroll
 )
 {
     int maxScrollRow =
@@ -1158,24 +1158,24 @@ static BOOL UpdateListWheelScroll(
             itemCount
         );
     
-    int previousRow = *firstVisibleRow;
+    int previousRow = scroll->firstVisibleRow;
     
     if (wheelDelta > 0)
     {
-        (*firstVisibleRow)--;
+        (scroll->firstVisibleRow)--;
     }
     else if (wheelDelta < 0)
     {
-        (*firstVisibleRow)++;
+        (scroll->firstVisibleRow)++;
     }
     
-    *firstVisibleRow =
+    scroll->firstVisibleRow =
         ClampListScrollRow(
-            *firstVisibleRow,
+            scroll->firstVisibleRow,
             maxScrollRow
         );
     
-    return *firstVisibleRow != previousRow;
+    return scroll->firstVisibleRow != previousRow;
 }
 
 static BOOL GetListScrollbarRects(
@@ -1232,10 +1232,8 @@ static BOOL GetListScrollbarRects(
 static BOOL BeginListScrollbarDrag(
     const RECT *listRect,
     size_t itemCount,
-    int firstVisibleRow,
     POINT mousePosition,
-    BOOL *isScrollbarDragging,
-    int *scrollbarDragOffset
+    ListScrollState *scroll
 )
 {
     RECT trackRect;
@@ -1244,7 +1242,7 @@ static BOOL BeginListScrollbarDrag(
     if (!GetListScrollbarRects(
             listRect,
             itemCount,
-            firstVisibleRow,
+            scroll->firstVisibleRow,
             &trackRect,
             &thumbRect))
     {
@@ -1256,9 +1254,9 @@ static BOOL BeginListScrollbarDrag(
         return FALSE;
     }
     
-    *isScrollbarDragging = TRUE;
+    scroll->isScrollbarDragging = TRUE;
     
-    *scrollbarDragOffset = mousePosition.y - thumbRect.top;
+    scroll->scrollbarDragOffset = mousePosition.y - thumbRect.top;
     
     return TRUE;
 }
@@ -1267,8 +1265,7 @@ static BOOL UpdateListScrollbarDrag(
     const RECT *listRect,
     size_t itemCount,
     int mouseY,
-    int dragOffset,
-    int *firstVisibleRow
+    ListScrollState *scroll
 )
 {
     RECT trackRect;
@@ -1277,7 +1274,7 @@ static BOOL UpdateListScrollbarDrag(
     if (!GetListScrollbarRects(
             listRect,
             itemCount,
-            *firstVisibleRow,
+            scroll->firstVisibleRow,
             &trackRect,
             &thumbRect))
     {
@@ -1298,7 +1295,7 @@ static BOOL UpdateListScrollbarDrag(
     
     int desiredOffset =
         ClampListScrollRow(
-            mouseY - dragOffset - trackRect.top,
+            mouseY - scroll->scrollbarDragOffset - trackRect.top,
             availableTravel
         );
     
@@ -1307,12 +1304,12 @@ static BOOL UpdateListScrollbarDrag(
          availableTravel / 2) /
         availableTravel;
     
-    if (newRow == *firstVisibleRow)
+    if (newRow == scroll->firstVisibleRow)
     {
         return FALSE;
     }
     
-    *firstVisibleRow = newRow;
+    scroll->firstVisibleRow = newRow;
     
     return TRUE;
 }
@@ -3636,7 +3633,7 @@ BOOL HandleDecksScroll(
         &layout.deckList,
         library->deckCount,
         wheelDelta,
-        &library->scroll.firstVisibleRow
+        &library->scroll
     );
 }
 
@@ -3665,7 +3662,7 @@ BOOL HandleEditorScroll(
         &layout.cardList,
         app->deck.cardCount,
         wheelDelta,
-        &editor->scroll.firstVisibleRow
+        &editor->scroll
     );
 }
 
@@ -3694,10 +3691,8 @@ BOOL BeginDecksScrollbarDrag(
     return BeginListScrollbarDrag(
         &layout.deckList,
         library->deckCount,
-        library->scroll.firstVisibleRow,
         mousePosition,
-        &library->scroll.isScrollbarDragging,
-        &library->scroll.scrollbarDragOffset
+        &library->scroll
     );
     
 }
@@ -3727,8 +3722,7 @@ BOOL UpdateDecksScrollbarDrag(
         &layout.deckList,
         library->deckCount,
         mousePosition.y,
-        library->scroll.scrollbarDragOffset,
-        &library->scroll.firstVisibleRow
+        &library->scroll
     );
 }
 
@@ -3750,10 +3744,8 @@ BOOL BeginEditorScrollbarDrag(
     return BeginListScrollbarDrag(
         &layout.cardList,
         app->deck.cardCount,
-        editor->scroll.firstVisibleRow,
         mousePosition,
-        &editor->scroll.isScrollbarDragging,
-        &editor->scroll.scrollbarDragOffset
+        &editor->scroll
     );
 }
 
@@ -3781,8 +3773,7 @@ BOOL UpdateEditorScrollbarDrag(
         &layout.cardList,
         app->deck.cardCount,
         mousePosition.y,
-        editor->scroll.scrollbarDragOffset,
-        &editor->scroll.firstVisibleRow
+        &editor->scroll
     );
 }
 
