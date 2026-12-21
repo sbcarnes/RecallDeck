@@ -1094,6 +1094,13 @@ static void GetMainContentRect(
     );
 }
 
+static void ResetListScrollState(
+    ListScrollState *scroll
+)
+{
+    *scroll = (ListScrollState){0};
+}
+
 static int GetListVisibleRowCount(
     const RECT *listRect
 )
@@ -1145,10 +1152,9 @@ static int ClampListScrollRow(
     return row;
 }
 
-static BOOL UpdateListWheelScroll(
+static void ClampListScrollState(
     const RECT *listRect,
     size_t itemCount,
-    int wheelDelta,
     ListScrollState *scroll
 )
 {
@@ -1158,6 +1164,20 @@ static BOOL UpdateListWheelScroll(
             itemCount
         );
     
+    scroll->firstVisibleRow =
+        ClampListScrollRow(
+            scroll->firstVisibleRow,
+            maxScrollRow
+        );
+}
+
+static BOOL UpdateListWheelScroll(
+    const RECT *listRect,
+    size_t itemCount,
+    int wheelDelta,
+    ListScrollState *scroll
+)
+{
     int previousRow = scroll->firstVisibleRow;
     
     if (wheelDelta > 0)
@@ -1169,11 +1189,11 @@ static BOOL UpdateListWheelScroll(
         (scroll->firstVisibleRow)++;
     }
     
-    scroll->firstVisibleRow =
-        ClampListScrollRow(
-            scroll->firstVisibleRow,
-            maxScrollRow
-        );
+    ClampListScrollState(
+        listRect,
+        itemCount,
+        scroll
+    );
     
     return scroll->firstVisibleRow != previousRow;
 }
@@ -2267,14 +2287,12 @@ static void RefreshDeckLibrary(
     
     library->hasSelection = FALSE;
     library->selectedDeckIndex = 0;
-    library->scroll.firstVisibleRow = 0;
     
     library->previewStatus = (DeckLoadStatus){0};
     library->previewProgressFilePath[0] = '\0';
     library->previewDueCount = 0;
     
-    library->scroll.isScrollbarDragging = FALSE;
-    library->scroll.scrollbarDragOffset = 0;
+    ResetListScrollState(&library->scroll);
     
     char directory[MAX_PATH];
     
@@ -2402,9 +2420,7 @@ static void ResetDeckViewState(
     
     EditorView *editor = &app->editorView;
     
-    editor->scroll.firstVisibleRow = 0;
-    editor->scroll.isScrollbarDragging = FALSE;
-    editor->scroll.scrollbarDragOffset = 0;
+    ResetListScrollState(&editor->scroll);
     
     ClearEditorValidation(editor);
     
@@ -2819,9 +2835,7 @@ BOOL InitializeEditorControls(
             63
         );
     
-    app->editorView.scroll.firstVisibleRow = 0;
-    app->editorView.scroll.isScrollbarDragging = FALSE;
-    app->editorView.scroll.scrollbarDragOffset = 0;
+    ResetListScrollState(&app->editorView.scroll);
     
     app->editorView.validationMessage = NULL;
     app->editorView.validationPassed = FALSE;
@@ -3528,17 +3542,11 @@ void UpdateEditorControls(
         &layout
     );
     
-    int maxScrollRow =
-        GetListMaxScrollRow(
-            &layout.cardList,
-            app->deck.cardCount
-        );
-    
-    editor->scroll.firstVisibleRow =
-        ClampListScrollRow(
-            editor->scroll.firstVisibleRow,
-            maxScrollRow
-        );
+    ClampListScrollState(
+        &layout.cardList,
+        app->deck.cardCount,
+        &editor->scroll
+    );
     
     MoveWindow(
         editor->idEdit,
@@ -3588,17 +3596,11 @@ void ClampDeckLibraryScroll(
     
     DeckLibrary *library = &app->deckLibrary;
     
-    int maxScrollRow =
-        GetListMaxScrollRow(
-            &layout.deckList,
-            library->deckCount
-        );
-    
-    library->scroll.firstVisibleRow =
-        ClampListScrollRow(
-            library->scroll.firstVisibleRow,
-            maxScrollRow
-        );
+    ClampListScrollState(
+        &layout.deckList,
+        library->deckCount,
+        &library->scroll
+    );
 }
 
 BOOL HandleDecksScroll(
