@@ -1896,6 +1896,55 @@ static void DrawModeTab(
     );
 }
 
+static void DrawListRow(
+    HDC hdc,
+    const RECT *rowRect,
+    const char *text,
+    BOOL isSelected
+)
+{
+    FillRect(
+        hdc,
+        rowRect,
+        GetSysColorBrush(
+            isSelected
+                ? COLOR_HIGHLIGHT
+                : COLOR_WINDOW
+        )
+    );
+    
+    FrameRect(
+        hdc,
+        rowRect,
+        GetSysColorBrush(COLOR_WINDOWFRAME)
+    );
+    
+    COLORREF oldTextColor =
+        SetTextColor(
+            hdc,
+            GetSysColor(
+                isSelected
+                    ? COLOR_HIGHLIGHTTEXT
+                    : COLOR_WINDOWTEXT
+            )
+        );
+    
+    RECT textRect = *rowRect;
+    
+    InflateRect(&textRect, -6, 0);
+    
+    DrawTextA(
+        hdc,
+        text,
+        -1,
+        &textRect,
+        DT_LEFT | DT_VCENTER | DT_SINGLELINE |
+        DT_END_ELLIPSIS | DT_NOPREFIX
+    );
+    
+    SetTextColor(hdc, oldTextColor);
+}
+
 static void DrawDeckLibraryList(
     HDC hdc,
     const RECT *listRect,
@@ -1938,40 +1987,6 @@ static void DrawDeckLibraryList(
                 activeDeckPath
             ) == 0;
         
-        
-        // Draw the row background
-        FillRect(
-            hdc,
-            &rowRect,
-            GetSysColorBrush(
-                isSelected
-                    ? COLOR_HIGHLIGHT
-                    : COLOR_WINDOW
-            )
-        );
-        
-        // Draw the row border
-        FrameRect(
-            hdc,
-            &rowRect,
-            GetSysColorBrush(COLOR_WINDOWFRAME)
-        );
-        
-        COLORREF oldTextColor =
-            SetTextColor(
-                hdc,
-                GetSysColor(
-                    isSelected
-                        ? COLOR_HIGHLIGHTTEXT
-                        : COLOR_WINDOWTEXT
-                )
-            );
-        
-        
-        // Establish an inset text rectangle
-        RECT textRect = rowRect;
-        InflateRect(&textRect, -6, 0);
-        
         char displayName[MAX_PATH + 16];
         
         snprintf(
@@ -1984,18 +1999,12 @@ static void DrawDeckLibraryList(
             GetFileNameFromPath(library->filePaths[i])
         );
         
-        // Draw the filename
-        DrawTextA(
+        DrawListRow(
             hdc,
+            &rowRect,
             displayName,
-            -1,
-            &textRect,
-            DT_LEFT | DT_VCENTER | DT_SINGLELINE |
-            DT_END_ELLIPSIS | DT_NOPREFIX
+            isSelected
         );
-        
-        SetTextColor(hdc, oldTextColor);
-        
     }
     
     SetBkMode(hdc, oldBackgroundMode);
@@ -2034,46 +2043,12 @@ static void DrawEditorCardList(
             editor->hasSelection &&
             editor->selectedCardIndex == i;
         
-        FillRect(
+        DrawListRow(
             hdc,
             &rowRect,
-            GetSysColorBrush(
-                isSelected
-                    ? COLOR_HIGHLIGHT
-                    : COLOR_WINDOW
-            )
-        );
-        
-        FrameRect(
-            hdc,
-            &rowRect,
-            GetSysColorBrush(COLOR_WINDOWFRAME)
-        );
-        
-        COLORREF oldTextColor =
-            SetTextColor(
-                hdc,
-                GetSysColor(
-                    isSelected
-                        ? COLOR_HIGHLIGHTTEXT
-                        : COLOR_WINDOWTEXT
-                )
-            );
-        
-        RECT textRect = rowRect;
-        
-        InflateRect(&textRect, -6, 0);
-        
-        DrawTextA(
-            hdc,
             deck->cards[i].frontText,
-            -1,
-            &textRect,
-            DT_LEFT | DT_VCENTER | DT_SINGLELINE |
-            DT_END_ELLIPSIS | DT_NOPREFIX
+            isSelected
         );
-        
-        SetTextColor(hdc, oldTextColor);
     }
     
     SetBkMode(hdc, oldBackgroundMode);
