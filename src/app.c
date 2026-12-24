@@ -1076,6 +1076,47 @@ static BOOL GetListRowRect(
         rowRect->right > rowRect->left;
 }
 
+static BOOL GetListHitIndex(
+    const RECT *listRect,
+    size_t itemCount,
+    const ListScrollState *scroll,
+    POINT mousePosition,
+    size_t *hitIndex
+)
+{
+    if (!PtInRect(listRect, mousePosition))
+    {
+        return FALSE;
+    }
+    
+    for (size_t i = (size_t)scroll->firstVisibleRow;
+         i < itemCount;
+         i++)
+    {
+        RECT rowRect;
+        
+        size_t rowIndex =
+            i - (size_t)scroll->firstVisibleRow;
+        
+        if (!GetListRowRect(
+                listRect,
+                rowIndex,
+                &rowRect))
+        {
+            break;
+        }
+        
+        if (PtInRect(&rowRect, mousePosition))
+        {
+            *hitIndex = i;
+            
+            return TRUE;
+        }
+    }
+    
+    return FALSE;
+}
+
 static void GetMainContentRect(
     const RECT *clientRect,
     RECT *contentRect
@@ -3260,53 +3301,35 @@ BOOL HandleDecksClick(
         return LoadDeckWithFeedback(hwnd, app, selectedPath);
     }
     
-    if (!library->scanSucceeded ||
-        !PtInRect(&layout.deckList, mousePosition))
+    if (!library->scanSucceeded)
     {
         return FALSE;
     }
     
-    for (size_t i = (size_t)library->scroll.firstVisibleRow;
-         i < library->deckCount;
-         i++)
+    size_t clickedIndex;
+    
+    if (!GetListHitIndex(
+            &layout.deckList,
+            library->deckCount,
+            &library->scroll,
+            mousePosition,
+            &clickedIndex))
     {
-        RECT rowRect;
-        
-        size_t rowIndex = i - (size_t)library->scroll.firstVisibleRow;
-        
-        // Calculate the row rectangle
-        // Break if the row doesn't fit
-        if (!GetListRowRect(
-                &layout.deckList,
-                rowIndex,
-                &rowRect))
-        {
-            break;
-        }
-        
-        // Check whether the mouse position
-        // intersects this rectangle
-        
-        // If it does, update the selection
-        // state and return TRUE
-        if (PtInRect(&rowRect, mousePosition))
-        {
-            if (library->hasSelection &&
-                library->selectedDeckIndex == i)
-            {
-                return FALSE;
-            }
-            
-            library->hasSelection = TRUE;
-            library->selectedDeckIndex = i;
-            
-            UpdateSelectedDeckPreview(library);
-            
-            return TRUE;
-        }
+        return FALSE;
     }
     
-    return FALSE;
+    if (library->hasSelection &&
+        library->selectedDeckIndex == clickedIndex)
+    {
+        return FALSE;
+    }
+    
+    library->hasSelection = TRUE;
+    library->selectedDeckIndex = clickedIndex;
+    
+    UpdateSelectedDeckPreview(library);
+    
+    return TRUE;
 }
 
 BOOL HandleEditorCardClick(
@@ -3377,67 +3400,55 @@ BOOL HandleEditorCardClick(
         return TRUE;
     }
     
-    if (!PtInRect(&layout.cardList, mousePosition))
+    size_t clickedIndex;
+    
+    if (!GetListHitIndex(
+            &layout.cardList,
+            app->deck.cardCount,
+            &editor->scroll,
+            mousePosition,
+            &clickedIndex))
     {
         return FALSE;
     }
     
-    for (size_t i = (size_t)editor->scroll.firstVisibleRow; i < app->deck.cardCount; i++)
+    ClearEditorValidation(editor);
+    
+    if (editor->hasSelection &&
+        editor->selectedCardIndex == clickedIndex)
     {
-        RECT rowRect;
-        
-        size_t rowIndex = i - (size_t)editor->scroll.firstVisibleRow;
-        
-        if (!GetListRowRect(
-                &layout.cardList,
-                rowIndex,
-                &rowRect))
-        {
-            break;
-        }
-        
-        if (PtInRect(&rowRect, mousePosition))
-        {
-            ClearEditorValidation(&app->editorView);
-            
-            if (editor->hasSelection &&
-                editor->selectedCardIndex == i)
-            {
-                return FALSE;
-            }
-            
-            const Flashcard *card = &app->deck.cards[i];
-            
-            editor->hasSelection = TRUE;
-            editor->selectedCardIndex = i;
-            
-            SetWindowTextA(
-                editor->idEdit,
-                card->id
-            );
-            
-            SendMessage(
-                editor->idEdit,
-                EM_SETREADONLY,
-                TRUE,
-                0
-            );
-            
-            SetWindowTextA(
-                editor->questionEdit,
-                card->frontText
-            );
-            
-            SetWindowTextA(
-                editor->answerEdit,
-                card->backText
-            );
-            
-            return TRUE;
-        }
+        return FALSE;
     }
     
-    return FALSE;
+    const Flashcard *card =
+        &app->deck.cards[clickedIndex];
+    
+    editor->hasSelection = TRUE;
+    editor->selectedCardIndex = clickedIndex;
+    
+    SetWindowTextA(
+        editor->idEdit,
+        card->id
+    );
+    
+    SendMessage(
+        editor->idEdit,
+        EM_SETREADONLY,
+        TRUE,
+        0
+    );
+    
+    SetWindowTextA(
+        editor->questionEdit,
+        card->frontText
+    );
+    
+    SetWindowTextA(
+        editor->answerEdit,
+        card->backText
+    );
+    
+    return TRUE;
 }
 
 BOOL HandleModeTabClick(
