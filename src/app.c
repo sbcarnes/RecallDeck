@@ -1375,6 +1375,43 @@ static BOOL UpdateListScrollbarDrag(
     return TRUE;
 }
 
+static void ResetListSelectionState(
+    ListSelectionState *selection
+)
+{
+    *selection = (ListSelectionState){0};
+}
+
+static BOOL IsListIndexSelected(
+    const ListSelectionState *selection,
+    size_t index
+)
+{
+    return selection->hasSelection &&
+           selection->selectedIndex == index;
+}
+
+static BOOL HasValidListSelection(
+    const ListSelectionState *selection,
+    size_t itemCount
+)
+{
+    return selection->hasSelection &&
+           seleciton->selectedIndex < itemCount;
+}
+
+static BOOL UpdateListSelection(
+    ListSelectionState *selection,
+    size_t itemCount,
+    size_t index
+)
+{
+    // TODO Fill out when it isn't a holiday
+    // and I'm by myself in the room
+    
+    return TRUE;
+}
+
 /* =========================================================
    Private: drawing helpers
    ========================================================= */
