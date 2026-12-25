@@ -86,14 +86,19 @@ typedef struct ListScrollState
     int scrollbarDragOffset;
 } ListScrollState;
 
+typedef struct ListSelectionState
+{
+    BOOL hasSelection;
+    size_t selectedIndex;
+} ListSelectionState;
+
 typedef struct EditorView
 {
     HWND idEdit;
     HWND questionEdit;
     HWND answerEdit;
     
-    BOOL hasSelection;
-    size_t selectedCardIndex;
+    ListSelectionState selection;
     
     ListScrollState scroll;
     
@@ -119,8 +124,7 @@ typedef struct DeckLibrary
     
     size_t deckCount;
     
-    BOOL hasSelection;
-    size_t selectedDeckIndex;
+    ListSelectionState selection;
     
     ListScrollState scroll;
     

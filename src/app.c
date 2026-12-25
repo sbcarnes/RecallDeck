@@ -172,8 +172,8 @@ static void BeginNewCardDraft(
         return;
     }
     
-    editor->hasSelection = FALSE;
-    editor->selectedCardIndex = 0;
+    editor->selection.hasSelection = FALSE;
+    editor->selection.selectedIndex = 0;
     
     if (editor->idEdit == NULL ||
         editor->questionEdit == NULL ||
@@ -2017,8 +2017,8 @@ static void DrawDeckLibraryList(
         }
         
         BOOL isSelected =
-            library->hasSelection &&
-            library->selectedDeckIndex == i;
+            library->selection.hasSelection &&
+            library->selection.selectedIndex == i;
         
         BOOL isActive =
             activeDeckPath != NULL &&
@@ -2081,8 +2081,8 @@ static void DrawEditorCardList(
         }
         
         BOOL isSelected =
-            editor->hasSelection &&
-            editor->selectedCardIndex == i;
+            editor->selection.hasSelection &&
+            editor->selection.selectedIndex == i;
         
         DrawListRow(
             hdc,
@@ -2288,8 +2288,8 @@ static BOOL HasValidDeckSelection(
 )
 {
     return library->scanSucceeded &&
-        library->hasSelection &&
-        library->selectedDeckIndex <
+        library->selection.hasSelection &&
+        library->selection.selectedIndex <
             library->deckCount;
 }
 
@@ -2301,8 +2301,8 @@ static void RefreshDeckLibrary(
     library->scanSucceeded = FALSE;
     library->incomplete = FALSE;
     
-    library->hasSelection = FALSE;
-    library->selectedDeckIndex = 0;
+    library->selection.hasSelection = FALSE;
+    library->selection.selectedIndex = 0;
     
     library->previewStatus = (DeckLoadStatus){0};
     library->previewProgressFilePath[0] = '\0';
@@ -2635,7 +2635,7 @@ static void UpdateSelectedDeckPreview(
     
     const char *selectedPath =
         library->filePaths[
-            library->selectedDeckIndex
+            library->selection.selectedIndex
         ];
     
     DeckCandidate candidate;
@@ -3295,7 +3295,7 @@ BOOL HandleDecksClick(
         
         // Retrieve the selected deck's file path
         const char *selectedPath =
-            library->filePaths[library->selectedDeckIndex];
+            library->filePaths[library->selection.selectedIndex];
         
         // Load the deck and return the result
         return LoadDeckWithFeedback(hwnd, app, selectedPath);
@@ -3318,14 +3318,14 @@ BOOL HandleDecksClick(
         return FALSE;
     }
     
-    if (library->hasSelection &&
-        library->selectedDeckIndex == clickedIndex)
+    if (library->selection.hasSelection &&
+        library->selection.selectedIndex == clickedIndex)
     {
         return FALSE;
     }
     
-    library->hasSelection = TRUE;
-    library->selectedDeckIndex = clickedIndex;
+    library->selection.hasSelection = TRUE;
+    library->selection.selectedIndex = clickedIndex;
     
     UpdateSelectedDeckPreview(library);
     
@@ -3370,7 +3370,7 @@ BOOL HandleEditorCardClick(
         
         const char *errorMessage = NULL;
         
-        if (!editor->hasSelection)
+        if (!editor->selection.hasSelection)
         {
             errorMessage = ValidateNewCardId(
                 &app->deck,
@@ -3379,13 +3379,13 @@ BOOL HandleEditorCardClick(
         }
         else
         {
-            if (editor->selectedCardIndex >= app->deck.cardCount)
+            if (editor->selection.selectedIndex >= app->deck.cardCount)
             {
                 errorMessage = "Invalid card selection.";
             }
             else if (strcmp(
                 id,
-                app->deck.cards[editor->selectedCardIndex].id
+                app->deck.cards[editor->selection.selectedIndex].id
             ) != 0)
             {
                 errorMessage = "An existing card's ID cannot be changed.";
@@ -3414,8 +3414,8 @@ BOOL HandleEditorCardClick(
     
     ClearEditorValidation(editor);
     
-    if (editor->hasSelection &&
-        editor->selectedCardIndex == clickedIndex)
+    if (editor->selection.hasSelection &&
+        editor->selection.selectedIndex == clickedIndex)
     {
         return FALSE;
     }
@@ -3423,8 +3423,8 @@ BOOL HandleEditorCardClick(
     const Flashcard *card =
         &app->deck.cards[clickedIndex];
     
-    editor->hasSelection = TRUE;
-    editor->selectedCardIndex = clickedIndex;
+    editor->selection.hasSelection = TRUE;
+    editor->selection.selectedIndex = clickedIndex;
     
     SetWindowTextA(
         editor->idEdit,
@@ -4350,7 +4350,7 @@ void DrawDecksShell(
         hasSelection &&
         app->deckLoadStatus.fileLoaded &&
         _stricmp(
-            library->filePaths[library->selectedDeckIndex],
+            library->filePaths[library->selection.selectedIndex],
             app->deckFilePath
         ) == 0;
     
@@ -4364,7 +4364,7 @@ void DrawDecksShell(
     
     const char *deckPath =
         usePreview
-            ? library->filePaths[library->selectedDeckIndex]
+            ? library->filePaths[library->selection.selectedIndex]
             : app->deckFilePath;
     
     const char *progressPath =
