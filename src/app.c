@@ -9,6 +9,7 @@
 
 static BOOL SetCardDueDate(Flashcard *card, unsigned int intervalDays);
 static const char *GetFileNameFromPath(const char *path);
+static void ResetListSelectionState(ListSelectionState *selection);
 
 static const char DEFAULT_DECK_DIRECTORY[] = "../decks";
 static const char DEFAULT_DECK_FILE_PATH[] = "../decks/java_test.json";
@@ -172,8 +173,7 @@ static void BeginNewCardDraft(
         return;
     }
     
-    editor->selection.hasSelection = FALSE;
-    editor->selection.selectedIndex = 0;
+    ResetListSelectionState(&editor->selection);
     
     if (editor->idEdit == NULL ||
         editor->questionEdit == NULL ||
@@ -1397,7 +1397,7 @@ static BOOL HasValidListSelection(
 )
 {
     return selection->hasSelection &&
-           seleciton->selectedIndex < itemCount;
+           selection->selectedIndex < itemCount;
 }
 
 static BOOL UpdateListSelection(
@@ -1406,8 +1406,18 @@ static BOOL UpdateListSelection(
     size_t index
 )
 {
-    // TODO Fill out when it isn't a holiday
-    // and I'm by myself in the room
+    if (index >= itemCount)
+    {
+        return FALSE;
+    }
+    
+    if (IsListIndexSelected(selection, index))
+    {
+        return FALSE;
+    }
+    
+    selection->hasSelection = TRUE;
+    selection->selectedIndex = index;
     
     return TRUE;
 }
@@ -2054,8 +2064,7 @@ static void DrawDeckLibraryList(
         }
         
         BOOL isSelected =
-            library->selection.hasSelection &&
-            library->selection.selectedIndex == i;
+            IsListIndexSelected(&library->selection, i);
         
         BOOL isActive =
             activeDeckPath != NULL &&
@@ -2118,8 +2127,7 @@ static void DrawEditorCardList(
         }
         
         BOOL isSelected =
-            editor->selection.hasSelection &&
-            editor->selection.selectedIndex == i;
+            IsListIndexSelected(&editor->selection, i);
         
         DrawListRow(
             hdc,
@@ -2325,9 +2333,8 @@ static BOOL HasValidDeckSelection(
 )
 {
     return library->scanSucceeded &&
-        library->selection.hasSelection &&
-        library->selection.selectedIndex <
-            library->deckCount;
+        HasValidListSelection(&library->selection,
+                                library->deckCount);
 }
 
 static void RefreshDeckLibrary(
@@ -2338,8 +2345,7 @@ static void RefreshDeckLibrary(
     library->scanSucceeded = FALSE;
     library->incomplete = FALSE;
     
-    library->selection.hasSelection = FALSE;
-    library->selection.selectedIndex = 0;
+    ResetListSelectionState(&library->selection);
     
     library->previewStatus = (DeckLoadStatus){0};
     library->previewProgressFilePath[0] = '\0';
@@ -3355,14 +3361,13 @@ BOOL HandleDecksClick(
         return FALSE;
     }
     
-    if (library->selection.hasSelection &&
-        library->selection.selectedIndex == clickedIndex)
+    if (!UpdateListSelection(
+            &library->selection,
+            library->deckCount,
+            clickedIndex))
     {
         return FALSE;
     }
-    
-    library->selection.hasSelection = TRUE;
-    library->selection.selectedIndex = clickedIndex;
     
     UpdateSelectedDeckPreview(library);
     
@@ -3416,7 +3421,9 @@ BOOL HandleEditorCardClick(
         }
         else
         {
-            if (editor->selection.selectedIndex >= app->deck.cardCount)
+            if (!HasValidListSelection(
+                    &editor->selection,
+                    app->deck.cardCount))
             {
                 errorMessage = "Invalid card selection.";
             }
@@ -3451,17 +3458,16 @@ BOOL HandleEditorCardClick(
     
     ClearEditorValidation(editor);
     
-    if (editor->selection.hasSelection &&
-        editor->selection.selectedIndex == clickedIndex)
-    {
-        return FALSE;
-    }
+    if(!UpdateListSelection(
+            &editor->selection,
+            app->deck.cardCount,
+            clickedIndex))
+        {
+            return FALSE;
+        }
     
     const Flashcard *card =
         &app->deck.cards[clickedIndex];
-    
-    editor->selection.hasSelection = TRUE;
-    editor->selection.selectedIndex = clickedIndex;
     
     SetWindowTextA(
         editor->idEdit,
