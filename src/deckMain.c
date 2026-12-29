@@ -563,8 +563,10 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         case WM_COMMAND:
         {
             if (lParam != 0 &&
-                (HWND)lParam == app.editorView.idEdit &&
-                HIWORD(wParam) == EN_CHANGE)
+                HIWORD(wParam) == EN_CHANGE &&
+                ((HWND)lParam == app.editorView.idEdit ||
+                 (HWND)lParam == app.editorView.questionEdit ||
+                 (HWND)lParam == app.editorView.answerEdit))
             {
                 if (ClearEditorValidation(
                         &app.editorView))

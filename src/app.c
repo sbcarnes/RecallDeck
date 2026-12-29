@@ -1,6 +1,7 @@
 #include "app.h"
 #include "deck_io.h"
 #include <commdlg.h>
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -249,7 +250,7 @@ static void BeginEditorValidationFeedback(
     
     editor->validationMessage =
         editor->validationPassed
-            ? "Card ID validation passed."
+            ? "Card validation passed."
             : errorMessage;
     
     HWND parent = GetParent(editor->idEdit);
@@ -267,6 +268,21 @@ static void BeginEditorValidationFeedback(
     {
         editor->validationPulseTicks = 0;
     }
+}
+
+static BOOL HasNonWhitespaceText(
+    const char *text
+)
+{
+    for (int i = 0; text[i] != '\0'; i++)
+    {
+        if (isspace((unsigned char)text[i]) == 0)
+        {
+            return TRUE;
+        }
+    }
+    
+    return FALSE;
 }
 
 /* =========================================================
@@ -3402,37 +3418,76 @@ BOOL HandleEditorCardClick(
     
     if (PtInRect(&layout.save, mousePosition))
     {
-        char id[sizeof(app->deck.cards[0].id)];
-        
-        GetWindowTextA(
-            editor->idEdit,
-            id,
-            sizeof(id)
-        );
-        
         const char *errorMessage = NULL;
         
-        if (!editor->selection.hasSelection)
+        if (!app->deckLoadStatus.fileLoaded)
         {
-            errorMessage = ValidateNewCardId(
-                &app->deck,
-                id
-            );
+            errorMessage = "No deck is currently loaded";
+        }
+        else if (!editor->selection.hasSelection &&
+                 app->deck.cardCount >= MAX_CARDS)
+        {
+            errorMessage = "Deck is at maximum capacity";
         }
         else
         {
-            if (!HasValidListSelection(
-                    &editor->selection,
-                    app->deck.cardCount))
-            {
-                errorMessage = "Invalid card selection.";
-            }
-            else if (strcmp(
+            char id[sizeof(app->deck.cards[0].id)] = {0};
+            char question[sizeof(app->deck.cards[0].frontText)] = {0};
+            char answer[sizeof(app->deck.cards[0].backText)] = {0};
+            
+            GetWindowTextA(
+                editor->idEdit,
                 id,
-                app->deck.cards[editor->selection.selectedIndex].id
-            ) != 0)
+                sizeof(id)
+            );
+            
+            GetWindowTextA(
+                editor->questionEdit,
+                question,
+                sizeof(question)
+            );
+            
+            GetWindowTextA(
+                editor->answerEdit,
+                answer,
+                sizeof(answer)
+            );
+            
+            if (!editor->selection.hasSelection)
             {
-                errorMessage = "An existing card's ID cannot be changed.";
+                errorMessage = ValidateNewCardId(
+                    &app->deck,
+                    id
+                );
+            }
+            else
+            {
+                if (!HasValidListSelection(
+                        &editor->selection,
+                        app->deck.cardCount))
+                {
+                    errorMessage = "Invalid card selection.";
+                }
+                else if (strcmp(
+                    id,
+                    app->deck.cards[editor->selection.selectedIndex].id
+                ) != 0)
+                {
+                    errorMessage = "An existing card's ID cannot be changed.";
+                }
+            }
+            
+            
+            if (errorMessage == NULL)
+            {
+                if (!HasNonWhitespaceText(question))
+                {
+                    errorMessage = "Question cannot be empty.";
+                }
+                else if (!HasNonWhitespaceText(answer))
+                {
+                    errorMessage = "Answer cannot be empty.";
+                }
             }
         }
         
