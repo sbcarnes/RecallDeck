@@ -497,6 +497,60 @@ static int ExtractJsonUnsignedField(
     return 0;
 }
 
+static int WriteJsonString(
+    FILE *file,
+    const char *text
+)
+{
+    if (file == NULL || text == NULL)
+    {
+        return 0;
+    }
+    
+    if (fputc('"', file) == EOF)
+    {
+        return 0;
+    }
+    
+    while (*text != '\0')
+    {
+        const char *escaped = NULL;
+        
+        switch (*text)
+        {
+            case '"': escaped = "\\\""; break;
+            case '\\': escaped = "\\\\"; break;
+            case '\n': escaped = "\\n"; break;
+            case '\r': escaped = "\\r"; break;
+            case '\t': escaped = "\\t"; break;
+            case '\b': escaped = "\\b"; break;
+            case '\f': escaped = "\\f"; break;
+        }
+        
+        if (escaped != NULL)
+        {
+            if (fputs(escaped, file) == EOF)
+            {
+                return 0;
+            }
+        }
+        else
+        {
+            unsigned char character = (unsigned char)*text;
+            
+            if (character < 0x20 ||
+                fputc(character, file) == EOF)
+            {
+                return 0;
+            }
+        }
+        
+        text++;
+    }
+    
+    return fputc('"', file) != EOF;
+}
+
 /* =========================================================
    Public: file input
    ========================================================= */
@@ -802,6 +856,55 @@ int ExtractCardFields(
 /* =========================================================
    Public: progress persistence
    ========================================================= */
+
+int WriteDeckContent(
+    FILE *file,
+    const char *deckName,
+    const Deck *deck
+)
+{
+    if (file == NULL ||
+        deckName == NULL ||
+        deck == NULL ||
+        deck->cardCount > MAX_CARDS)
+    {
+        return 0;
+    }
+    
+    if (fputs("\n    \"name\": ", file) == EOF ||
+        !WriteJsonString(file, deckName) ||
+        fputs(",\n    \"cards\": [\n", file) == EOF)
+    {
+        return 0;
+    }
+    
+    for (size_t i = 0; i < deck->cardCount; i++)
+    {
+        const Flashcard *card = &deck->cards[i];
+        
+        if (fputs("        {\n", file) == EOF ||
+            fputs("            \"id\": ", file) == EOF ||
+            !WriteJsonString(file, card->id) ||
+            fputs(",\n            \"front\": ", file) == EOF ||
+            !WriteJsonString(file, card->frontText) ||
+            fputs(",\n            \"back\": ", file) == EOF ||
+            !WriteJsonString(file, card->backText))
+        {
+            return 0;
+        }
+        
+        if (fprintf(
+                file,
+                "\n        }%s\n",
+                i + 1 < deck->cardCount ? "," : ""
+            ) < 0)
+        {
+            return 0;
+        }
+    }
+    
+    return fputs("    ]\n}\n", file) != EOF;
+}
 
 static int WriteDeckProgress(
     FILE *file,

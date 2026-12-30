@@ -2,6 +2,7 @@
 #define DECK_IO_H
 
 #include <stddef.h>
+#include <stdio.h>
 
 #include "deck.h"
 
@@ -39,6 +40,12 @@ int ExtractCardFields(
 /* =========================================================
    Progress persistence
    ========================================================= */
+
+int WriteDeckContent(
+    FILE *file,
+    const char *deckName,
+    const Deck *deck
+);
 
 int BuildProgressTemporaryPath(
     const char *filePath,
