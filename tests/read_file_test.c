@@ -344,6 +344,128 @@ static void TestTransactionalSave(void)
     );
 }
 
+static void TestDeckContentRoundTrip(void)
+{
+    const char *filePath = "tests/content_fixture.tmp";
+    const char *deckName = "Test Deck";
+    
+    Deck original = {0};
+    original.cardCount = 2;
+    
+    strcpy(original.cards[0].id, "card_one");
+    strcpy(original.cards[0].frontText, "What is C?");
+    strcpy(original.cards[0].backText, "A programming language.");
+    
+    strcpy(original.cards[1].id, "card_two");
+    strcpy(original.cards[1].frontText, "A \"quoted\" string");
+    strcpy(original.cards[1].backText, "C:\\test\nNext line\tTab");
+    
+    FILE *file = fopen(filePath, "wb");
+    
+    Expect("Open content fixture", file != NULL);
+    
+    if (file == NULL)
+    {
+        return;
+    }
+    
+    int written = WriteDeckContent(file, deckName, &original);
+    int closed = fclose(file);
+    
+    Expect(
+        "Write deck content",
+        written == 1 && closed == 0
+    );
+    
+    if (!written || closed != 0)
+    {
+        remove(filePath);
+        return;
+    }
+    
+    char jsonText[8192];
+    
+    int loaded = ReadDeckFile(
+        filePath,
+        jsonText,
+        sizeof(jsonText)
+    );
+    
+    Expect("Read deck content", loaded == 1);
+    
+    if (!loaded)
+    {
+        remove(filePath);
+        return;
+    }
+    
+    size_t length = strlen(jsonText);
+    
+    Expect(
+        "Root JSON delimiters",
+        length >= 3 &&
+        jsonText[0] == '{' &&
+        jsonText[length - 2] == '}' &&
+        jsonText[length - 1] == '\n'
+    );
+    
+    char restoredName[128];
+    
+    Expect(
+        "Restore deck name",
+        ExtractDeckName(
+            jsonText,
+            restoredName,
+            sizeof(restoredName)
+        ) &&
+        strcmp(restoredName, deckName) == 0
+    );
+    
+    Expect(
+        "Restore card count",
+        CountDeckCards(jsonText) == (int)original.cardCount
+    );
+    
+    for (size_t i = 0; i < original.cardCount; i++)
+    {
+        Flashcard restored = {0};
+        const Flashcard *source = &original.cards[i];
+        
+        int extracted = ExtractCardFields(
+            jsonText,
+            i,
+            restored.id,
+            sizeof(restored.id),
+            restored.frontText,
+            sizeof(restored.frontText),
+            restored.backText,
+            sizeof(restored.backText)
+        );
+        
+        char testName[64];
+        
+        snprintf(
+            testName,
+            sizeof(testName),
+            "Restore card %zu content",
+            i + 1
+        );
+        
+        Expect(
+            testName,
+            extracted &&
+            strcmp(restored.id, source->id) == 0 &&
+            strcmp(restored.frontText, source->frontText) == 0 &&
+            strcmp(restored.backText, source->backText) == 0
+        );
+    }
+    
+    Expect(
+        "Remove content fixture",
+        remove(filePath) == 0
+    );
+}
+
 int main(void)
 {
     const char *filePath = "tests/read_file_fixture.tmp";
@@ -397,6 +519,7 @@ int main(void)
         remove(filePath) == 0
     );
     
+    TestDeckContentRoundTrip();
     TestProgressRoundTrip();
     TestOrphanedProgress();
     TestTransactionalSave();

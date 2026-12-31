@@ -871,7 +871,7 @@ int WriteDeckContent(
         return 0;
     }
     
-    if (fputs("\n    \"name\": ", file) == EOF ||
+    if (fputs("{\n    \"name\": ", file) == EOF ||
         !WriteJsonString(file, deckName) ||
         fputs(",\n    \"cards\": [\n", file) == EOF)
     {
