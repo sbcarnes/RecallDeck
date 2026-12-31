@@ -383,7 +383,7 @@ static void TestDeckContentRoundTrip(void)
         return;
     }
     
-    char jsonText[8192];
+    char jsonText[DECK_CONTENT_BUFFER_SIZE];
     
     int loaded = ReadDeckFile(
         filePath,

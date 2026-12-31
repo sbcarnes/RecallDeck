@@ -2536,7 +2536,7 @@ static BOOL ReadDeckCandidate(
         return FALSE;
     }
     
-    char deckFileText[8192];
+    char deckFileText[DECK_CONTENT_BUFFER_SIZE];
     
     candidate->status.fileLoaded =
         ReadDeckFile(
